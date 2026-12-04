@@ -1,4 +1,52 @@
-/* Base styles shared by every page; component styles stay scoped in their .vue files. */
+/* Design tokens and base styles shared by every page; component styles stay scoped in their .vue files. */
+:root {
+  --color-bg: #ffffff;
+  --color-bg-subtle: #f9fafb;
+  --color-surface: #ffffff;
+  --color-text: #111827;
+  --color-text-muted: #4b5563;
+  --color-text-subtle: #6b7280;
+  --color-border: #e5e7eb;
+  --color-border-strong: #d1d5db;
+  --color-brand: #111827;
+  --color-brand-hover: #374151;
+  --color-brand-text: #ffffff;
+  --color-focus: #2563eb;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.04), 0 1px 3px rgb(16 24 40 / 0.06);
+  --shadow-card-hover: 0 4px 12px rgb(16 24 40 / 0.08);
+
+  --container: 1040px;
+  --font-sans:
+    Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #0b0b0c;
+    --color-bg-subtle: #121214;
+    --color-surface: #161618;
+    --color-text: #f4f4f5;
+    --color-text-muted: #b4b4bb;
+    --color-text-subtle: #9a9aa3;
+    --color-border: #26262a;
+    --color-border-strong: #3a3a40;
+    --color-brand: #f4f4f5;
+    --color-brand-hover: #d4d4d8;
+    --color-brand-text: #111113;
+    --color-focus: #60a5fa;
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-card-hover: 0 4px 16px rgb(0 0 0 / 0.5);
+
+    color-scheme: dark;
+  }
+}
+
 *,
 *::before,
 *::after {
@@ -7,13 +55,80 @@
 
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  line-height: 1.5;
-  color: #1f2328;
-  background: #fff;
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--color-text);
+  background: var(--color-bg);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0 0 16px;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  font-weight: 700;
+  text-wrap: balance;
 }
 
 h1 {
+  font-size: clamp(2rem, 5vw + 0.5rem, 3.25rem);
+  letter-spacing: -0.035em;
+}
+
+h2 {
+  font-size: clamp(1.5rem, 2vw + 0.75rem, 2rem);
+}
+
+p {
   margin: 0 0 16px;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* Primary call to action, shared by every page that needs one. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 22px;
+  border-radius: var(--radius-sm);
+  background: var(--color-brand);
+  color: var(--color-brand-text);
+  font-weight: 600;
+  font-size: 1rem;
   line-height: 1.2;
+  text-decoration: none;
+  transition:
+    background-color 0.15s ease,
+    transform 0.15s ease;
+}
+
+.button:hover {
+  background: var(--color-brand-hover);
+}
+
+.button:active {
+  transform: translateY(1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+  }
 }
