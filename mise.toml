@@ -63,7 +63,11 @@ run = "npm ci"
 [tasks."setup:frontend"]
 hide = true
 dir = "frontend"
-run = "npm ci"
+run = [
+  "npm ci",
+  # Chromium for the e2e tests; in CI also the system libraries it needs (Linux only, uses sudo).
+  "npx playwright install ${CI:+--with-deps} chromium",
+]
 
 [tasks."hooks:install"]
 description = "Install the Git hooks from hk.pkl into this repository (runs them through mise)"
@@ -103,15 +107,21 @@ description = "Backend tests (Pest)"
 dir = "backend"
 run = "composer test"
 
+[tasks."test:e2e"]
+description = "Frontend e2e tests (Playwright, Chromium) against a production build"
+dir = "frontend"
+run = "npm run test:e2e"
+
 [tasks.build]
 description = "Production build of the frontend"
 dir = "frontend"
 run = "npm run build"
 
 [tasks.check]
-description = "Every check: PHP and Composer versions, API contract, composer check and npm run check"
+description = "Every check: PHP and Composer versions, API contract, composer check, npm run check and e2e tests"
 depends = ["check:env"]
-run = [{ tasks = ["check:api", "check:backend", "check:frontend"] }]
+# test:e2e runs after the parallel checks: its `nuxt build` and `nuxt typecheck` both write frontend/.nuxt/.
+run = [{ tasks = ["check:api", "check:backend", "check:frontend"] }, { task = "test:e2e" }]
 
 [tasks."check:api"]
 description = "TypeSpec format, OpenAPI and SDK up to date with TypeSpec, vacuum lint of OpenAPI"

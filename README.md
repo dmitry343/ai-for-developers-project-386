@@ -57,7 +57,7 @@ git clone https://github.com/dmitry343/ai-for-developers-project-386.git
 cd ai-for-developers-project-386
 mise trust          # разрешить mise читать mise.toml этого репозитория
 mise install        # Node.js, npm, pitchfork, vacuum и hk точных версий из mise.toml и mise.lock
-mise run setup      # проверка PHP и Composer, composer setup, npm ci в api/ и frontend/
+mise run setup      # проверка PHP и Composer, composer setup, npm ci в api/ и frontend/, Chromium для e2e
 mise run hooks:install   # Git-хук pre-push (см. «Git-хуки»)
 ```
 
@@ -116,8 +116,9 @@ mise run dev:frontend   # Nuxt на http://localhost:3000 (npm run dev)
 mise run generate       # TypeSpec → OpenAPI → SDK (npm run api:generate)
 mise run lint           # composer lint и npm run lint
 mise run test           # composer test
+mise run test:e2e       # e2e-тесты frontend (Playwright, Chromium)
 mise run build          # npm run build
-mise run check          # check:env, затем check:api, composer check и npm run check
+mise run check          # check:env, затем check:api, composer check, npm run check и test:e2e
 mise run check:api      # только контракт API
 mise run hooks:install  # установить Git-хуки из hk.pkl
 ```
@@ -152,6 +153,8 @@ mise run hooks:install   # hk install --mise: хук запускает hk че�
    последний), Composer — точной версией. Отличие патч-версии PHP `mise run check:env` показывает
    предупреждением; это сигнал обновить `[vars]` по политике выше.
 3. `mise run setup`, `mise run check`, `mise run build` (сборка Nuxt).
+   В CI `mise run setup` ставит Chromium вместе с системными библиотеками (`playwright install --with-deps`, через sudo),
+   а e2e-тесты внутри `mise run check` собирают Nuxt сами, поэтому в CI он собирается дважды.
 
 Список проверок в workflow не дублируется: он есть только в задаче `check` файла `mise.toml`.
 Сторонние actions закреплены по полному SHA коммита с версией в комментарии, токен workflow
@@ -216,7 +219,11 @@ const { data } = await useAsyncData('health', async () => (await getHealth({ thr
   ([`frontend/.oxlintrc.json`](frontend/.oxlintrc.json)); шаблоны `<template>` Oxlint не проверяет;
 - [oxfmt](https://oxc.rs/docs/guide/usage/formatter.html): форматтер TS, Vue, JSON и Markdown
   ([`frontend/.oxfmtrc.json`](frontend/.oxfmtrc.json));
-- `nuxt typecheck` (vue-tsc): проверка типов TS и Vue, включая сгенерированный SDK.
+- `nuxt typecheck` (vue-tsc): проверка типов TS и Vue, включая сгенерированный SDK;
+  `tsc -p tsconfig.e2e.json` проверяет e2e-тесты и `playwright.config.ts`, которые Nuxt не покрывает;
+- [Playwright](https://playwright.dev): e2e-тесты в `e2e/`, только Chromium
+  ([ADR-0001](docs/adr/0001-playwright-e2e-for-frontend.md)). Тесты сами собирают приложение (`nuxt build`)
+  и запускают продакшен-сервер на порту 3100; backend для них не нужен.
 
 Сгенерированный SDK (`app/api/generated/`), `.nuxt/`, `.output/` и `node_modules/` исключены из линтинга и
 форматирования, но не из проверки типов.
@@ -228,7 +235,8 @@ npm run check          # всё сразу: lint, format:check, typecheck
 npm run lint           # oxlint, предупреждения тоже завершают проверку с ошибкой
 npm run format:check   # oxfmt без изменений файлов
 npm run format         # исправить форматирование
-npm run typecheck      # nuxt typecheck
+npm run typecheck      # nuxt typecheck и типы e2e-тестов
+npm run test:e2e       # e2e-тесты Playwright (в check не входят, их запускает mise run check)
 ```
 
 ## Проверки качества backend
