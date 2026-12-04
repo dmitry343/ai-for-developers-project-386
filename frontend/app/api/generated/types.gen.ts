@@ -4,6 +4,9 @@ export type ClientOptions = {
     baseUrl: 'http://localhost:8000' | (string & {});
 };
 
+/**
+ * Health check result.
+ */
 export type Health = {
     /**
      * Always `ok` while the application can serve requests.

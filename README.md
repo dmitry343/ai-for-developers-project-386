@@ -71,6 +71,7 @@ mise run setup      # проверка PHP и Composer, composer setup, npm ci �
 | Node.js | 24.14.0 | mise (`[tools]`, контрольные суммы в `mise.lock`) |
 | npm | 11.9.0 | mise |
 | pitchfork | 2.37.0 | mise, нужен для `mise daemons` |
+| vacuum | 0.43.0 | mise, линтер OpenAPI |
 | PHP | 8.5.12 | macOS: Herd Lite; CI: setup-php |
 | Composer | 2.8.12 | macOS: Herd Lite; CI: setup-php |
 
@@ -110,7 +111,8 @@ mise run generate       # TypeSpec → OpenAPI → SDK (npm run api:generate)
 mise run lint           # composer lint и npm run lint
 mise run test           # composer test
 mise run build          # npm run build
-mise run check          # check:env, затем composer check и npm run check
+mise run check          # check:env, затем check:api, composer check и npm run check
+mise run check:api      # только контракт API
 ```
 
 ### Фоновые процессы
@@ -148,6 +150,21 @@ const { data } = await useAsyncData('health', async () => (await getHealth({ thr
 ```
 
 Адрес backend для SDK задаётся переменной `NUXT_PUBLIC_API_BASE` (по умолчанию `http://localhost:8000`).
+
+### Проверка контракта
+
+`mise run check:api` (входит в `mise run check`) выполняет по порядку:
+
+1. `tsp format --check`: форматирование TypeSpec.
+2. [`scripts/check-api-generated.sh`](scripts/check-api-generated.sh): заново генерирует OpenAPI и SDK
+   из `api/main.tsp` во временную папку и сравнивает с файлами в репозитории. Находит изменённые,
+   удалённые и лишние сгенерированные файлы. Рабочие файлы не изменяет, git не требует,
+   при расхождении завершается с кодом 1 и показывает diff.
+3. [vacuum](https://quobix.com/vacuum/) `lint` для `api/openapi.yaml` с набором правил `recommended`;
+   любая находка, вплоть до `hint`, завершает проверку с ошибкой.
+
+Замечания vacuum исправляются в `api/main.tsp` (описания, `@example`, `@opExample`), а не в `openapi.yaml`.
+Если проверка сообщает об устаревших файлах, выполните `mise run generate` и закоммитьте результат.
 
 ## Проверки качества frontend
 

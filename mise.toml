@@ -13,6 +13,8 @@ node = "24.14.0"
 npm = "11.9.0"
 # Process manager behind `mise daemons`.
 pitchfork = "2.37.0"
+# OpenAPI linter, used by `mise run check:api`.
+vacuum = "0.43.0"
 # PHP and Composer are not installed by mise: on macOS they come from Herd Lite, in CI from setup-php.
 # [vars] holds the exact versions the project was verified with; `mise run check:env` compares them.
 
@@ -101,9 +103,18 @@ dir = "frontend"
 run = "npm run build"
 
 [tasks.check]
-description = "Every check: PHP and Composer versions, composer check and npm run check"
+description = "Every check: PHP and Composer versions, API contract, composer check and npm run check"
 depends = ["check:env"]
-run = [{ tasks = ["check:backend", "check:frontend"] }]
+run = [{ tasks = ["check:api", "check:backend", "check:frontend"] }]
+
+[tasks."check:api"]
+description = "TypeSpec format, OpenAPI and SDK up to date with TypeSpec, vacuum lint of OpenAPI"
+run = [
+  "npm --prefix api run --silent format:check",
+  "scripts/check-api-generated.sh",
+  # Recommended ruleset; any finding, down to hints, fails the run.
+  "vacuum lint --details --no-banner --fail-severity hint api/openapi.yaml",
+]
 
 [tasks."check:backend"]
 description = "composer check: Pint, Mago lint, Mago analyze, Pest"

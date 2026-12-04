@@ -1,6 +1,7 @@
 openapi: 3.1.0
 info:
   title: Call Calendar API
+  description: 'API of the call calendar: the owner publishes meeting types, guests book free slots.'
   version: 0.0.0
 tags:
   - name: System
@@ -17,6 +18,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Health'
+              example:
+                status: ok
       tags:
         - System
 components:
@@ -29,6 +32,11 @@ components:
         status:
           $ref: '#/components/schemas/HealthStatus'
           description: Always `ok` while the application can serve requests.
+          examples:
+            - ok
+      description: Health check result.
+      examples:
+        - status: ok
     HealthStatus:
       type: string
       enum:
