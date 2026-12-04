@@ -7,7 +7,11 @@ const { serviceName } = useAppConfig()
     <header class="header">
       <div class="container header-inner">
         <NuxtLink to="/" class="logo">
-          <span class="logo-mark" aria-hidden="true" />
+          <span class="logo-mark" aria-hidden="true">
+            <CalendarIcon>
+              <path d="M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01" />
+            </CalendarIcon>
+          </span>
           {{ serviceName }}
         </NuxtLink>
       </div>
@@ -61,18 +65,36 @@ const { serviceName } = useAppConfig()
   font-weight: 700;
   letter-spacing: -0.01em;
   text-decoration: none;
+  /* Rounds the keyboard focus ring around the logo. */
+  border-radius: var(--radius-sm);
 }
 
 .logo-mark {
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
   background: var(--color-brand);
+  color: var(--color-brand-text);
+  transition: background-color var(--transition-fast);
+}
+
+.logo:hover .logo-mark {
+  background: var(--color-brand-hover);
 }
 
 .content {
   flex: 1;
-  padding-top: 48px;
-  padding-bottom: 80px;
+  padding-top: 32px;
+  padding-bottom: 64px;
+}
+
+@media (min-width: 768px) {
+  .content {
+    padding-top: 48px;
+    padding-bottom: 80px;
+  }
 }
 </style>

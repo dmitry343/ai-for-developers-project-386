@@ -40,7 +40,7 @@ const steps = [
   align-items: center;
   max-width: 760px;
   margin: 0 auto;
-  padding: 32px 0 24px;
+  padding: 24px 0 16px;
   text-align: center;
 }
 
@@ -80,22 +80,16 @@ const steps = [
   text-wrap: pretty;
 }
 
-.button-lg {
-  min-height: 48px;
-  padding: 12px 28px;
-  font-size: 1.0625rem;
-}
-
 .how {
-  margin-top: 48px;
-  padding-top: 48px;
+  margin-top: 40px;
+  padding-top: 40px;
   border-top: 1px solid var(--color-border);
 }
 
 @media (min-width: 768px) {
   .how {
-    margin-top: 80px;
-    padding-top: 64px;
+    margin-top: 64px;
+    padding-top: 56px;
   }
 }
 
@@ -129,14 +123,6 @@ const steps = [
   border-radius: var(--radius-lg);
   background: var(--color-surface);
   box-shadow: var(--shadow-card);
-  transition:
-    box-shadow 0.2s ease,
-    border-color 0.2s ease;
-}
-
-.step:hover {
-  border-color: var(--color-border-strong);
-  box-shadow: var(--shadow-card-hover);
 }
 
 .step-number {
@@ -154,7 +140,7 @@ const steps = [
 
 .step-text {
   margin: 0;
-  font-size: 1.0625rem;
+  font-size: var(--text-lg);
   font-weight: 500;
   line-height: 1.45;
 }
