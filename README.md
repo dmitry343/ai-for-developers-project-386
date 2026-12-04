@@ -43,7 +43,9 @@
 
 ## Стек
 
-- Разное
+- Backend: Laravel 13.17
+- Frontend: Nuxt 4.7.1
+- Database: PostgreSQL
 
 ## Установка
 
@@ -52,6 +54,35 @@
 ```bash
 git clone https://github.com/dmitry343/ai-for-developers-project-386.git
 cd ai-for-developers-project-386
+```
+
+## API-контракт: TypeSpec → OpenAPI → TypeScript SDK
+
+Контракт API описан в [`api/main.tsp`](api/main.tsp) и является единственным источником правды.
+Из него генерируются [`api/openapi.yaml`](api/openapi.yaml) и клиент для Nuxt в
+`frontend/app/api/generated/`. Сгенерированные файлы не редактируются вручную.
+
+```bash
+npm ci --prefix api        # зависимости TypeSpec (версии зафиксированы)
+npm ci --prefix frontend   # зависимости Nuxt и @hey-api/openapi-ts
+npm run api:generate --prefix frontend   # TypeSpec → api/openapi.yaml → frontend/app/api/generated
+```
+
+По отдельности: `npm run build --prefix api` (только OpenAPI) и `npm run api:sdk --prefix frontend` (только SDK).
+
+SDK генерируется [Hey API](https://heyapi.dev) с клиентом `@hey-api/client-ofetch`. Для загрузки данных
+при SSR вызовы SDK оборачиваются в `useAsyncData`:
+
+```ts
+const { data } = await useAsyncData('health', async () => (await getHealth({ throwOnError: true })).data)
+```
+
+Адрес backend для SDK задаётся переменной `NUXT_PUBLIC_API_BASE` (по умолчанию `http://localhost:8000`).
+
+Проверка типов frontend, включая сгенерированный SDK:
+
+```bash
+npm run typecheck --prefix frontend
 ```
 
 ## Использование
