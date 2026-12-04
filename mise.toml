@@ -15,6 +15,8 @@ npm = "11.9.0"
 pitchfork = "2.37.0"
 # OpenAPI linter, used by `mise run check:api`.
 vacuum = "0.43.0"
+# Git hooks (hk.pkl). hk evaluates Pkl with its built-in pklr, so no separate pkl CLI is needed.
+hk = "2.15.0"
 # PHP and Composer are not installed by mise: on macOS they come from Herd Lite, in CI from setup-php.
 # [vars] holds the exact versions the project was verified with; `mise run check:env` compares them.
 
@@ -62,6 +64,10 @@ run = "npm ci"
 hide = true
 dir = "frontend"
 run = "npm ci"
+
+[tasks."hooks:install"]
+description = "Install the Git hooks from hk.pkl into this repository (runs them through mise)"
+run = "hk install --mise"
 
 [tasks."dev:backend"]
 description = "Laravel API on http://localhost:8000"

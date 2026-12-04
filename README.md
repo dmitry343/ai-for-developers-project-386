@@ -56,8 +56,9 @@
 git clone https://github.com/dmitry343/ai-for-developers-project-386.git
 cd ai-for-developers-project-386
 mise trust          # разрешить mise читать mise.toml этого репозитория
-mise install        # Node.js, npm и pitchfork точных версий из mise.toml и mise.lock
+mise install        # Node.js, npm, pitchfork, vacuum и hk точных версий из mise.toml и mise.lock
 mise run setup      # проверка PHP и Composer, composer setup, npm ci в api/ и frontend/
+mise run hooks:install   # Git-хук pre-push (см. «Git-хуки»)
 ```
 
 `composer run setup` внутри `mise run setup` создаёт `backend/.env` из `.env.example`, если его нет,
@@ -72,6 +73,7 @@ mise run setup      # проверка PHP и Composer, composer setup, npm ci �
 | npm | 11.9.0 | mise |
 | pitchfork | 2.37.0 | mise, нужен для `mise daemons` |
 | vacuum | 0.43.0 | mise, линтер OpenAPI |
+| hk | 2.15.0 | mise, Git-хуки из `hk.pkl` |
 | PHP | 8.5.12 | macOS: Herd Lite; CI: setup-php |
 | Composer | 2.8.12 | macOS: Herd Lite; CI: setup-php |
 
@@ -113,7 +115,26 @@ mise run test           # composer test
 mise run build          # npm run build
 mise run check          # check:env, затем check:api, composer check и npm run check
 mise run check:api      # только контракт API
+mise run hooks:install  # установить Git-хуки из hk.pkl
 ```
+
+### Git-хуки
+
+Хуки описаны в [`hk.pkl`](hk.pkl) и запускаются [hk](https://hk.jdx.dev). Единственный хук, `pre-push`,
+выполняет `mise run check`: те же проверки, что и вручную, без собственного списка команд.
+Если проверка падает, push отменяется.
+
+```bash
+mise run hooks:install   # hk install --mise: хук запускает hk через mise с версиями из mise.toml
+```
+
+- Хук только проверяет и никогда не меняет файлы (`fix = false`). Исправления запускаются вручную:
+  `composer format` в `backend/`, `npm run format` в `frontend/`, `mise run generate` для SDK.
+- Установка затрагивает только этот репозиторий: на Git 2.54+ hk пишет хук в локальный `.git/config`
+  (`hook.hk-pre-push.*`), глобальные настройки Git не меняются.
+- Пропустить хук в исключительном случае: `HK=0 git push` или `git push --no-verify`.
+  Не используйте это, чтобы обойти упавшую проверку.
+- Удалить хуки: `mise exec -- hk uninstall`.
 
 ### Фоновые процессы
 
