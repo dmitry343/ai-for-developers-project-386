@@ -85,6 +85,27 @@ const { data } = await useAsyncData('health', async () => (await getHealth({ thr
 npm run typecheck --prefix frontend
 ```
 
+## Проверки качества backend
+
+PHP-инструменты ставятся через Composer, версии зафиксированы в `backend/composer.lock`:
+
+- [Pint](https://laravel.com/docs/pint): единственный форматтер PHP, пресет `laravel` ([`backend/pint.json`](backend/pint.json));
+- [Mago](https://mago.carthage.software): линтер и статический анализатор ([`backend/mago.toml`](backend/mago.toml)); форматтер Mago не используется;
+- [Pest](https://pestphp.com): тесты.
+
+Команды выполняются из папки `backend/`:
+
+```bash
+composer check          # всё сразу: format:check, lint, analyze, test
+composer format:check   # Pint без изменений файлов
+composer format         # исправить форматирование
+composer lint           # mago lint
+composer analyze        # mago analyze
+composer test           # Pest
+```
+
+Любая находка Mago, включая уровни `note` и `help`, завершает проверку с ошибкой.
+
 ## Использование
 
 <!-- Добавьте примеры запуска и запись asciinema — именно это смотрит работодатель -->

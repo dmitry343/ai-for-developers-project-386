@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -26,6 +28,8 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            // False positive: 'hashed' is the Eloquent cast type, not a password value.
+            // @mago-expect lint:no-literal-password
             'password' => 'hashed',
         ];
     }
