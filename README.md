@@ -75,7 +75,7 @@ mise run hooks:install   # Git-хук pre-push (см. «Git-хуки»)
 | vacuum | 0.43.0 | mise, линтер OpenAPI |
 | hk | 2.15.0 | mise, Git-хуки из `hk.pkl` |
 | PHP | 8.5.12 | macOS: Herd Lite; CI: setup-php |
-| Composer | 2.8.12 | macOS: Herd Lite; CI: setup-php |
+| Composer | 2.11.3 | macOS: Herd Lite; CI: setup-php |
 
 PHP и Composer mise не устанавливает: плагин mise для PHP собирает его из исходников и требует Xcode CLT
 и десятка библиотек из Homebrew. Проверенные версии записаны в `[vars]` файла `mise.toml`,
@@ -85,21 +85,25 @@ PHP и Composer mise не устанавливает: плагин mise для P
 
 ```bash
 /bin/bash -c "$(curl -fsSL https://php.new/install/mac/8.5)"
-composer self-update 2.8.12
+composer self-update 2.11.3
 ```
 
 Установщик Herd Lite берёт последнюю патч-версию PHP 8.5; выбрать конкретный патч он не позволяет.
 Composer переключается на точную версию командой `composer self-update <версия>`.
+
+setup-php в CI отказывается ставить Composer с известной уязвимостью (GitHub Security Advisory).
+В этом случае закреплённая версия поднимается до исправленной, ограничение не обходится.
+Список уведомлений: <https://github.com/composer/composer/security/advisories>.
 
 ### Политика обновления PHP и Composer
 
 - В `[vars]` хранятся версии, с которыми проект проверен: на них проходит `mise run check`.
 - `mise run check:env` падает, если не совпадают мажорная или минорная версия, и предупреждает,
   если отличается только патч-версия.
-- Патч-версии (PHP 8.5.x, Composer 2.8.x) обновляем: в них исправления ошибок и уязвимостей.
+- Патч-версии (PHP 8.5.x, Composer 2.11.x) обновляем: в них исправления ошибок и уязвимостей.
   Порядок: обновить локально, выполнить `mise run check`, записать новую версию в `[vars]`
   в том же коммите (`chore(env): bump PHP to 8.5.13`).
-- Минорные и мажорные версии (PHP 8.6, Composer 2.9 и новее) обновляются отдельным изменением:
+- Минорные и мажорные версии (PHP 8.6, Composer 2.12 и новее) обновляются отдельным изменением:
   вместе с `[vars]` проверяются `php` в `backend/composer.json` и `php-version` в `backend/mago.toml`.
 
 ### Задачи

@@ -22,7 +22,7 @@ hk = "2.15.0"
 
 [vars]
 php = "8.5.12"
-composer = "2.8.12"
+composer = "2.11.3"
 
 [tasks."check:env"]
 description = "Verify PHP and Composer against the versions pinned in [vars]"

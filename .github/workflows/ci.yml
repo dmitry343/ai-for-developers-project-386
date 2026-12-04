@@ -53,6 +53,8 @@ jobs:
           # Required by composer.lock (`composer check-platform-reqs --lock`), plus SQLite for migrations and tests.
           extensions: ctype, dom, fileinfo, iconv, mbstring, openssl, pdo_sqlite, sqlite3, tokenizer, xml, xmlwriter
           coverage: none
+        env:
+          # setup-php reads fail-fast from env, not from `with`: a tool or extension that fails to set up fails the step.
           fail-fast: true
 
       - name: Install dependencies
