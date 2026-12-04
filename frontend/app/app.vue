@@ -12,7 +12,7 @@ const { data: health, error } = await useAsyncData('health', async () => {
   <div>
     <NuxtRouteAnnouncer />
     <p data-testid="backend-status">
-      Backend: {{ error ? 'unavailable' : health?.status ?? 'loading' }}
+      Backend: {{ error ? 'unavailable' : (health?.status ?? 'loading') }}
     </p>
   </div>
 </template>

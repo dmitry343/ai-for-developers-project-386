@@ -79,10 +79,27 @@ const { data } = await useAsyncData('health', async () => (await getHealth({ thr
 
 Адрес backend для SDK задаётся переменной `NUXT_PUBLIC_API_BASE` (по умолчанию `http://localhost:8000`).
 
-Проверка типов frontend, включая сгенерированный SDK:
+## Проверки качества frontend
+
+Версии инструментов зафиксированы в `frontend/package.json` и `frontend/package-lock.json`:
+
+- [Oxlint](https://oxc.rs/docs/guide/usage/linter.html): линтер TypeScript и `<script>`-блоков Vue
+  ([`frontend/.oxlintrc.json`](frontend/.oxlintrc.json)); шаблоны `<template>` Oxlint не проверяет;
+- [oxfmt](https://oxc.rs/docs/guide/usage/formatter.html): форматтер TS, Vue, JSON и Markdown
+  ([`frontend/.oxfmtrc.json`](frontend/.oxfmtrc.json));
+- `nuxt typecheck` (vue-tsc): проверка типов TS и Vue, включая сгенерированный SDK.
+
+Сгенерированный SDK (`app/api/generated/`), `.nuxt/`, `.output/` и `node_modules/` исключены из линтинга и
+форматирования, но не из проверки типов.
+
+Команды выполняются из папки `frontend/`:
 
 ```bash
-npm run typecheck --prefix frontend
+npm run check          # всё сразу: lint, format:check, typecheck
+npm run lint           # oxlint, предупреждения тоже завершают проверку с ошибкой
+npm run format:check   # oxfmt без изменений файлов
+npm run format         # исправить форматирование
+npm run typecheck      # nuxt typecheck
 ```
 
 ## Проверки качества backend
