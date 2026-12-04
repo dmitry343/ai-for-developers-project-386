@@ -1,0 +1,65 @@
+# Runs `mise run check` and the frontend build on Linux.
+# The list of checks lives only in mise.toml (`mise run check`); this workflow installs the environment and calls it.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+# Read-only token: the workflow only checks out code and downloads tools.
+permissions:
+  contents: read
+
+# A newer push to the same branch or pull request cancels the run still in progress.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      # mise installs tools only from the URLs and checksums recorded in mise.lock.
+      MISE_LOCKED: 1
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Installs mise itself and every tool from mise.toml: node, npm, pitchfork, vacuum, hk.
+      - name: Setup mise
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: 2026.12.3
+
+      # PHP and Composer are not mise tools: their verified versions are in [vars] of mise.toml.
+      - name: Read pinned PHP and Composer versions
+        id: versions
+        run: |
+          php="$(mise config get -f mise.toml vars.php)"
+          composer="$(mise config get -f mise.toml vars.composer)"
+          echo "php=${php%.*}" >> "$GITHUB_OUTPUT"
+          echo "composer=$composer" >> "$GITHUB_OUTPUT"
+
+      # setup-php accepts only major.minor for PHP and installs its latest patch;
+      # `mise run check:env` then fails on a major.minor mismatch and warns on a patch difference.
+      - name: Setup PHP and Composer
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ steps.versions.outputs.php }}
+          tools: composer:${{ steps.versions.outputs.composer }}
+          # Required by composer.lock (`composer check-platform-reqs --lock`), plus SQLite for migrations and tests.
+          extensions: ctype, dom, fileinfo, iconv, mbstring, openssl, pdo_sqlite, sqlite3, tokenizer, xml, xmlwriter
+          coverage: none
+          fail-fast: true
+
+      - name: Install dependencies
+        run: mise run setup
+
+      - name: Run checks
+        run: mise run check
+
+      - name: Build frontend
+        run: mise run build

@@ -136,6 +136,23 @@ mise run hooks:install   # hk install --mise: хук запускает hk че�
   Не используйте это, чтобы обойти упавшую проверку.
 - Удалить хуки: `mise exec -- hk uninstall`.
 
+### CI (GitHub Actions)
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) запускается на каждый push и pull request
+на `ubuntu-24.04` и выполняет те же команды, что и локально:
+
+1. [mise-action](https://github.com/jdx/mise-action) ставит mise 2026.12.3 и инструменты из `mise.toml`
+   строго по `mise.lock` (`MISE_LOCKED=1`).
+2. [setup-php](https://github.com/shivammathur/setup-php) ставит PHP и Composer по версиям из `[vars]`
+   `mise.toml`. PHP задаётся как `major.minor` (setup-php не умеет ставить конкретный патч и берёт
+   последний), Composer — точной версией. Отличие патч-версии PHP `mise run check:env` показывает
+   предупреждением; это сигнал обновить `[vars]` по политике выше.
+3. `mise run setup`, `mise run check`, `mise run build` (сборка Nuxt).
+
+Список проверок в workflow не дублируется: он есть только в задаче `check` файла `mise.toml`.
+Сторонние actions закреплены по полному SHA коммита с версией в комментарии, токен workflow
+только на чтение (`contents: read`). Файл `hexlet-check.yml` — отдельная проверка Хекслета, его не изменяем.
+
 ### Фоновые процессы
 
 Laravel и Nuxt можно запустить в фоне через [pitchfork](https://pitchfork.jdx.dev), встроенный в mise
