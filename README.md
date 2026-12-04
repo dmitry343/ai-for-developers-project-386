@@ -49,11 +49,81 @@
 
 ## Установка
 
-<!-- Опишите установку: клонирование, зависимости, переменные окружения -->
+Окружение описано в [`mise.toml`](mise.toml): версии инструментов, задачи и фоновые процессы.
+Нужен [mise](https://mise.jdx.dev) не ниже 2026.12.3.
 
 ```bash
 git clone https://github.com/dmitry343/ai-for-developers-project-386.git
 cd ai-for-developers-project-386
+mise trust          # разрешить mise читать mise.toml этого репозитория
+mise install        # Node.js, npm и pitchfork точных версий из mise.toml и mise.lock
+mise run setup      # проверка PHP и Composer, composer setup, npm ci в api/ и frontend/
+```
+
+`composer run setup` внутри `mise run setup` создаёт `backend/.env` из `.env.example`, если его нет,
+генерирует `APP_KEY`, только если он пуст, и выполняет миграции. Повторный запуск безопасен:
+существующие `.env` и `APP_KEY` не перезаписываются.
+
+### Версии инструментов
+
+| Инструмент | Версия | Кто устанавливает |
+|---|---|---|
+| Node.js | 24.14.0 | mise (`[tools]`, контрольные суммы в `mise.lock`) |
+| npm | 11.9.0 | mise |
+| pitchfork | 2.37.0 | mise, нужен для `mise daemons` |
+| PHP | 8.5.12 | macOS: Herd Lite; CI: setup-php |
+| Composer | 2.8.12 | macOS: Herd Lite; CI: setup-php |
+
+PHP и Composer mise не устанавливает: плагин mise для PHP собирает его из исходников и требует Xcode CLT
+и десятка библиотек из Homebrew. Проверенные версии записаны в `[vars]` файла `mise.toml`,
+их сверяет `mise run check:env` (он же первый шаг `mise run setup`).
+
+Установка на macOS через [Herd Lite](https://herd.laravel.com) (ставит PHP и Composer в `~/.config/herd-lite/bin`):
+
+```bash
+/bin/bash -c "$(curl -fsSL https://php.new/install/mac/8.5)"
+composer self-update 2.8.12
+```
+
+Установщик Herd Lite берёт последнюю патч-версию PHP 8.5; выбрать конкретный патч он не позволяет.
+Composer переключается на точную версию командой `composer self-update <версия>`.
+
+### Политика обновления PHP и Composer
+
+- В `[vars]` хранятся версии, с которыми проект проверен: на них проходит `mise run check`.
+- `mise run check:env` падает, если не совпадают мажорная или минорная версия, и предупреждает,
+  если отличается только патч-версия.
+- Патч-версии (PHP 8.5.x, Composer 2.8.x) обновляем: в них исправления ошибок и уязвимостей.
+  Порядок: обновить локально, выполнить `mise run check`, записать новую версию в `[vars]`
+  в том же коммите (`chore(env): bump PHP to 8.5.13`).
+- Минорные и мажорные версии (PHP 8.6, Composer 2.9 и новее) обновляются отдельным изменением:
+  вместе с `[vars]` проверяются `php` в `backend/composer.json` и `php-version` в `backend/mago.toml`.
+
+### Задачи
+
+```bash
+mise tasks ls           # список задач
+mise run setup          # установить зависимости
+mise run dev:backend    # Laravel на http://localhost:8000 (php artisan serve)
+mise run dev:frontend   # Nuxt на http://localhost:3000 (npm run dev)
+mise run generate       # TypeSpec → OpenAPI → SDK (npm run api:generate)
+mise run lint           # composer lint и npm run lint
+mise run test           # composer test
+mise run build          # npm run build
+mise run check          # check:env, затем composer check и npm run check
+```
+
+### Фоновые процессы
+
+Laravel и Nuxt можно запустить в фоне через [pitchfork](https://pitchfork.jdx.dev), встроенный в mise
+(экспериментальная функция, включена в `mise.toml`):
+
+```bash
+mise daemons start      # запустить backend и frontend, дождаться готовности
+mise daemons status     # состояние и PID
+mise daemons logs backend
+mise daemons restart backend
+mise daemons stop       # остановить оба
 ```
 
 ## API-контракт: TypeSpec → OpenAPI → TypeScript SDK
