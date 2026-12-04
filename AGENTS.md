@@ -1,0 +1,21 @@
+# AGENTS.md
+
+## Структура
+
+- `api/` — контракт API на TypeSpec (`main.tsp`), из него генерируется `api/openapi.yaml`.
+- `backend/` — Laravel; свои инструкции в `backend/AGENTS.md` (Laravel Boost).
+- `frontend/` — Nuxt; SDK генерируется из OpenAPI в `frontend/app/api/generated/`.
+
+## Команды
+
+Установка, запуск, генерация, тесты и проверки: задачи mise, см. раздел «Задачи» в [README.md](README.md).
+Основные: `mise run setup`, `mise run dev:backend`, `mise run dev:frontend`, `mise run generate`, `mise run test`, `mise run check`.
+
+## Правила
+
+- После изменений запускай `mise run check`; работа не готова, пока он не проходит.
+  Узкие тесты во время работы (см. `backend/AGENTS.md`) его не заменяют.
+- `api/openapi.yaml` и `frontend/app/api/generated/` не редактируй вручную: меняй `api/main.tsp` и запускай `mise run generate`.
+- Коммиты оформляй по Conventional Commits: `type(scope): описание`, например `feat(api): add booking endpoint`.
+- Не создавай коммиты и не выполняй push без разрешения пользователя.
+- Не изменяй `.github/workflows/hexlet-check.yml`.
