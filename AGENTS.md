@@ -17,7 +17,10 @@
   Узкие тесты во время работы (см. `backend/AGENTS.md`) его не заменяют.
 - `api/openapi.yaml` и `frontend/app/api/generated/` не редактируй вручную: меняй `api/main.tsp` и запускай `mise run generate`.
 - Коммиты оформляй по Conventional Commits: `type(scope): описание`, например `feat(api): add booking endpoint`.
-- Не создавай коммиты и не выполняй push без разрешения пользователя.
+- Разрешено самостоятельно создавать feature-ветки.
+- Разрешено создавать коммиты после успешного прохождения `mise run check`.
+- Разрешено выполнять push в feature-ветки и создавать Pull Requests.
+- Запрещено выполнять push в `main` и сливать Pull Requests без разрешения пользователя.
 - Не изменяй `.github/workflows/hexlet-check.yml`.
 
 ## Agent skills
