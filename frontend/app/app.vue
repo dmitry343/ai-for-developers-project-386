@@ -1,18 +1,16 @@
 <script setup lang="ts">
-import { getHealth } from '~/api/generated'
+const { serviceName } = useAppConfig()
 
-// throwOnError makes a failed request reject, so useAsyncData reports it in `error`.
-const { data: health, error } = await useAsyncData('health', async () => {
-  const { data } = await getHealth({ throwOnError: true })
-  return data
+// Pages set only their own part of the title; the home page sets none and gets the bare service name.
+useHead({
+  htmlAttrs: { lang: 'ru' },
+  titleTemplate: (title) => (title ? `${title} — ${serviceName}` : serviceName),
 })
 </script>
 
 <template>
-  <div>
-    <NuxtRouteAnnouncer />
-    <p data-testid="backend-status">
-      Backend: {{ error ? 'unavailable' : (health?.status ?? 'loading') }}
-    </p>
-  </div>
+  <NuxtRouteAnnouncer />
+  <NuxtLayout>
+    <NuxtPage />
+  </NuxtLayout>
 </template>

@@ -1,0 +1,19 @@
+/* Base styles shared by every page; component styles stay scoped in their .vue files. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  line-height: 1.5;
+  color: #1f2328;
+  background: #fff;
+}
+
+h1 {
+  margin: 0 0 16px;
+  line-height: 1.2;
+}
