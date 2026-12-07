@@ -43,7 +43,7 @@ async function onSubmit() {
     formRef.value?.clear()
     return
   }
-  if ('errors' in res) formRef.value?.setErrors(res.errors)
+  if (res.errors) formRef.value?.setErrors(res.errors)
   else serverError.value = res.message
 }
 </script>
