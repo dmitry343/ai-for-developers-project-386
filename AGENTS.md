@@ -18,6 +18,8 @@
 - `api/openapi.yaml` и `frontend/app/api/generated/` не редактируй вручную: меняй `api/main.tsp` и запускай `mise run generate`.
 - Коммиты оформляй по Conventional Commits: `type(scope): описание`, например `feat(api): add booking endpoint`.
   Каждый коммит реализации заканчивается номером её тикета в GitHub Issues: `feat: add meeting booking (#51)`.
+- PR сливаются только squash-ом (ADR-0007): squash-коммит получает заголовок PR и описание PR как тело.
+  Поэтому заголовок PR оформляй по Conventional Commits, как коммит; `BREAKING CHANGE:` и `Release-As:` пиши в описание PR только намеренно.
 - Разрешено самостоятельно создавать feature-ветки.
 - Разрешено создавать коммиты после успешного прохождения `mise run check`.
 - Разрешено выполнять push в feature-ветки и создавать Pull Requests.
