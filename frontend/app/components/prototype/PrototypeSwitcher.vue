@@ -30,7 +30,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
 <template>
   <div
-    v-if="isDev"
+    v-if="isDev && !route.query.bare"
     class="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-2xl bg-fuchsia-700 px-3 py-2 text-sm text-white shadow-2xl"
   >
     <div class="flex items-center gap-2">
