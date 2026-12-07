@@ -20,10 +20,14 @@ export default defineNuxtConfig({
   },
   // Dark theme follows the system setting only; there is no switch.
   colorMode: { preference: 'system', fallback: 'light' },
-  runtimeConfig: {
-    public: {
-      // Laravel backend origin; override with NUXT_PUBLIC_API_BASE.
-      apiBase: 'http://localhost:8000',
+  // SPA in every environment (docs/adr/0004-spa-frontend-single-frankenphp-process.md): `nuxt generate`
+  // emits static files, and the web server answers unknown paths with index.html.
+  ssr: false,
+  nitro: {
+    // The SDK calls the API by the relative /api of the page's own origin. In `nuxt dev` that origin is
+    // Nuxt, so /api/** goes on to Laravel (`mise run dev:backend`); built apps get it from the web server.
+    devProxy: {
+      '/api': { target: 'http://localhost:8000/api', changeOrigin: true },
     },
   },
 })

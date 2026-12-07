@@ -62,8 +62,8 @@ mise run hooks:install   # Git-хук pre-push (см. «Git-хуки»)
 ```
 
 `composer run setup` внутри `mise run setup` создаёт `backend/.env` из `.env.example`, если его нет,
-генерирует `APP_KEY`, только если он пуст, и выполняет миграции. Повторный запуск безопасен:
-существующие `.env` и `APP_KEY` не перезаписываются.
+генерирует `APP_KEY`, только если он пуст, выполняет миграции и добавляет демо-Типы встреч (см. ниже).
+Повторный запуск безопасен: существующие `.env` и `APP_KEY` не перезаписываются.
 
 ### Версии инструментов
 
@@ -116,8 +116,8 @@ mise run dev:frontend   # Nuxt на http://localhost:3000 (npm run dev)
 mise run generate       # TypeSpec → OpenAPI → SDK (npm run api:generate)
 mise run lint           # composer lint и npm run lint
 mise run test           # composer test
-mise run test:e2e       # e2e-тесты frontend (Playwright, Chromium)
-mise run build          # npm run build
+mise run test:e2e       # e2e-тесты (Playwright, Chromium) против настоящего backend, см. «e2e-стек»
+mise run build          # npm run build: статическая сборка SPA (nuxt generate) в frontend/.output/public
 mise run check          # check:env, затем check:api, composer check, npm run check и test:e2e
 mise run check:api      # только контракт API
 mise run hooks:install  # установить Git-хуки из hk.pkl
@@ -160,6 +160,21 @@ mise run hooks:install   # hk install --mise: хук запускает hk че�
 Сторонние actions закреплены по полному SHA коммита с версией в комментарии, токен workflow
 только на чтение (`contents: read`). Файл `hexlet-check.yml` — отдельная проверка Хекслета, его не изменяем.
 
+### Разработка: SPA и прокси `/api`
+
+Фронтенд — SPA (`ssr: false`, [ADR-0004](docs/adr/0004-spa-frontend-single-frankenphp-process.md)):
+браузер обращается к API по относительному пути `/api` того же origin, CORS и адреса backend в настройках нет.
+В разработке `nuxt dev` (http://localhost:3000) проксирует `/api/**` на Laravel (`http://localhost:8000`),
+поэтому для работы с данными нужны оба процесса: `mise run dev:backend` и `mise run dev:frontend`
+(или `mise daemons start`). В Docker-образе `/api/*` и `/up` отдаёт Laravel, а SPA — тот же веб-сервер.
+
+### Демо-Типы встреч
+
+Сидер `DemoMeetingTypesSeeder` добавляет Типы встреч «Знакомство» (`intro`, 30 минут) и «Консультация»
+(`consultation`, 60 минут). Он идемпотентен: Тип встречи с таким идентификатором не дублируется и не
+перезаписывается. Его вызывают `mise run setup`, `php artisan e2e:prepare` и (позже) entrypoint Docker-образа;
+вручную: `php artisan db:seed --class=DemoMeetingTypesSeeder` в `backend/`. Pest-тесты создают свои данные сами.
+
 ### Фоновые процессы
 
 Laravel и Nuxt можно запустить в фоне через [pitchfork](https://pitchfork.jdx.dev), встроенный в mise
@@ -187,14 +202,25 @@ npm run api:generate --prefix frontend   # TypeSpec → api/openapi.yaml → fro
 
 По отдельности: `npm run build --prefix api` (только OpenAPI) и `npm run api:sdk --prefix frontend` (только SDK).
 
-SDK генерируется [Hey API](https://heyapi.dev) с клиентом `@hey-api/client-ofetch`. Для загрузки данных
-при SSR вызовы SDK оборачиваются в `useAsyncData`:
+SDK генерируется [Hey API](https://heyapi.dev) с клиентом `@hey-api/client-ofetch`. Страницы получают данные
+только через функции SDK, без ручных `fetch` и рукописных типов ответа; вызов оборачивается в `useLazyAsyncData`,
+чтобы показать скелетоны и ошибку:
 
 ```ts
-const { data } = await useAsyncData('health', async () => (await getHealth({ throwOnError: true })).data)
+const { data, status, refresh } = useLazyAsyncData(
+  'meeting-types',
+  async () => (await listMeetingTypes({ throwOnError: true })).data.items,
+)
 ```
 
-Адрес backend для SDK задаётся переменной `NUXT_PUBLIC_API_BASE` (по умолчанию `http://localhost:8000`).
+Сервер в контракте — `/` (тот же origin), поэтому SDK запрашивает относительные пути вида `/api/meeting-types`.
+
+Контракт растёт по вертикалям: в TypeSpec есть только реализованные операции. Ошибки под `/api` всегда JSON
+`Error` `{code, message, errors?}` независимо от `Accept`: неизвестный путь — 404 `not_found`, неподдерживаемый
+метод — 405 `method_not_allowed` с заголовком `Allow`, прочее — 500 `internal_error` без деталей (они только в логе).
+Каждый запрос и ответ Pest Feature-тестов проверяется по `api/openapi.yaml` через
+[Gesso](https://github.com/studio-design/gesso) 2.11.1 ([ADR-0006](docs/adr/0006-gesso-openapi-validation-in-pest.md),
+настройки в [`backend/gesso.php`](backend/gesso.php)).
 
 ### Проверка контракта
 
@@ -222,8 +248,7 @@ const { data } = await useAsyncData('health', async () => (await getHealth({ thr
 - `nuxt typecheck` (vue-tsc): проверка типов TS и Vue, включая сгенерированный SDK;
   `tsc -p tsconfig.e2e.json` проверяет e2e-тесты и `playwright.config.ts`, которые Nuxt не покрывает;
 - [Playwright](https://playwright.dev): e2e-тесты в `e2e/`, только Chromium
-  ([ADR-0001](docs/adr/0001-playwright-e2e-for-frontend.md)). Тесты сами собирают приложение (`nuxt build`)
-  и запускают продакшен-сервер на порту 3100; backend для них не нужен.
+  ([ADR-0001](docs/adr/0001-playwright-e2e-for-frontend.md)), против настоящего backend (см. «e2e-стек»).
 
 Сгенерированный SDK (`app/api/generated/`), `.nuxt/`, `.output/` и `node_modules/` исключены из линтинга и
 форматирования, но не из проверки типов.
@@ -237,6 +262,28 @@ npm run format:check   # oxfmt без изменений файлов
 npm run format         # исправить форматирование
 npm run typecheck      # nuxt typecheck и типы e2e-тестов
 npm run test:e2e       # e2e-тесты Playwright (в check не входят, их запускает mise run check)
+```
+
+## e2e-стек
+
+`mise run test:e2e` (входит в `mise run check`) поднимает через `webServer` Playwright локальный стек
+([ADR-0005](docs/adr/0005-e2e-local-stack-in-check-docker-in-ci.md)):
+
+1. Laravel: `php artisan e2e:prepare && php artisan serve --host=127.0.0.1 --port=8100 --no-reload` в `backend/`
+   с `APP_ENV=e2e` и `DB_DATABASE=<абсолютный путь>/backend/database/e2e.sqlite` в окружении процесса.
+   `e2e:prepare` пересоздаёт этот файл (миграции и демо-Типы встреч) и отказывается работать при другом
+   `APP_ENV`, другом драйвере или другом файле БД, поэтому база разработки не сбрасывается. Файл в `.gitignore`.
+2. SPA: `npm run build` (`nuxt generate`) и [`frontend/scripts/e2e-server.mjs`](frontend/scripts/e2e-server.mjs)
+   на порту 3100 — Node-скрипт без зависимостей с правилами Caddyfile образа: `/api/*` и `/up` проксируются
+   в Laravel, существующий файл сборки отдаётся как есть, любой другой путь получает `index.html`.
+
+Тесты идут в одном воркере (`workers: 1`) в поясе `Europe/Moscow`; порты 8100 и 3100 должны быть свободны.
+Стек можно поднять вручную, например, чтобы проверить API через `curl`:
+
+```bash
+cd backend && APP_ENV=e2e DB_DATABASE="$PWD/database/e2e.sqlite" \
+  sh -c 'php artisan e2e:prepare && php artisan serve --host=127.0.0.1 --port=8100 --no-reload'
+cd frontend && npm run build && node scripts/e2e-server.mjs   # http://localhost:3100
 ```
 
 ## Проверки качества backend

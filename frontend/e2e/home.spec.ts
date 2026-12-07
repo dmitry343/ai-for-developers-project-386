@@ -26,22 +26,14 @@ test('главная рассказывает о сервисе и ведёт к
 })
 
 for (const position of ['first', 'last'] as const) {
-  test(`кнопка «Записаться» (${position}) ведёт на заглушку бронирования, а оттуда можно вернуться`, async ({
-    page,
-  }) => {
+  test(`кнопка «Записаться» (${position}) ведёт в каталог Типов встреч`, async ({ page }) => {
     await page.goto('/')
     await page.getByRole('link', { name: bookLinkName })[position]().click()
 
     await expect(page).toHaveURL('/book')
-    await expect(page.getByRole('heading', { level: 1, name: 'Бронирование' })).toBeVisible()
     await expect(
-      page
-        .getByRole('paragraph')
-        .filter({ hasText: 'Скоро здесь можно будет выбрать тип встречи и время' }),
+      page.getByRole('heading', { level: 1, name: 'Выберите тип встречи' }),
     ).toBeVisible()
-
-    await page.getByRole('link', { name: 'На главную' }).click()
-    await expect(page).toHaveURL('/')
   })
 }
 
@@ -61,7 +53,7 @@ test('страницы на русском и с собственным заго
 
   await page.goto('/book')
   await expect(page.locator('html')).toHaveAttribute('lang', 'ru')
-  await expect(page).toHaveTitle(`Бронирование — ${serviceName}`)
+  await expect(page).toHaveTitle(`Типы встреч — ${serviceName}`)
 })
 
 test.describe('на ширине телефона', () => {

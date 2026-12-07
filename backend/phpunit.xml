@@ -12,6 +12,10 @@
             <directory>tests/Feature</directory>
         </testsuite>
     </testsuites>
+    <extensions>
+        <!-- Loads api/openapi.yaml for Gesso; settings in gesso.php. -->
+        <bootstrap class="Studio\Gesso\PHPUnit\OpenApiCoverageExtension"/>
+    </extensions>
     <source>
         <include>
             <directory>app</directory>

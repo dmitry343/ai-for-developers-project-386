@@ -5,6 +5,7 @@ info:
   version: 0.0.0
 tags:
   - name: System
+  - name: Guest
 paths:
   /api/health:
     get:
@@ -22,8 +23,87 @@ paths:
                 status: ok
       tags:
         - System
+  /api/meeting-types:
+    get:
+      operationId: listMeetingTypes
+      description: Lists every meeting type in creation order, oldest first.
+      parameters: []
+      responses:
+        '200':
+          description: The catalog of meeting types.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingTypeList'
+              examples:
+                Demo meeting types:
+                  summary: Demo meeting types
+                  value:
+                    items:
+                      - id: intro
+                        name: Знакомство
+                        description: Короткий звонок, чтобы познакомиться и обсудить задачу
+                        durationMinutes: 30
+                      - id: consultation
+                        name: Консультация
+                        description: Подробный разбор вашего вопроса
+                        durationMinutes: 60
+        '500':
+          description: Unexpected server failure; details are written to the server log only.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                Internal error:
+                  summary: Internal error
+                  value:
+                    code: internal_error
+                    message: Внутренняя ошибка сервера.
+      tags:
+        - Guest
 components:
   schemas:
+    Error:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          $ref: '#/components/schemas/ErrorCode'
+          description: Machine-readable reason.
+          examples:
+            - not_found
+        message:
+          type: string
+          description: Human-readable message in Russian; a fallback for clients that have no text of their own for `code`.
+          examples:
+            - Ресурс не найден.
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+          description: 'Only for `validation_failed`: messages per request field.'
+          examples:
+            - name:
+                - Поле name обязательно.
+      description: Body of every failed response under `/api`, whatever the `Accept` header.
+      examples:
+        - code: not_found
+          message: Ресурс не найден.
+    ErrorCode:
+      type: string
+      enum:
+        - validation_failed
+        - not_found
+        - method_not_allowed
+        - slot_unavailable
+        - service_unavailable
+        - internal_error
+      description: Machine-readable reason of a failed request; clients choose their own text by it.
     Health:
       type: object
       required:
@@ -42,7 +122,68 @@ components:
       enum:
         - ok
       description: Application status reported by the health check.
+    MeetingType:
+      type: object
+      required:
+        - id
+        - name
+        - description
+        - durationMinutes
+      properties:
+        id:
+          type: string
+          minLength: 3
+          maxLength: 64
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          description: Unique identifier, part of the guest page address `/book/{id}`.
+          examples:
+            - intro
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Name shown to guests.
+          examples:
+            - Знакомство
+        description:
+          anyOf:
+            - type: string
+            - type: 'null'
+          maxLength: 1000
+          description: Plain text with line breaks preserved; `null` when there is no description.
+          examples:
+            - Короткий звонок, чтобы познакомиться и обсудить задачу
+        durationMinutes:
+          type: integer
+          format: int32
+          minimum: 5
+          maximum: 720
+          description: Meeting length in minutes.
+          examples:
+            - 30
+      description: Template of a meeting that guests book; never changes after creation.
+      examples:
+        - id: intro
+          name: Знакомство
+          description: Короткий звонок, чтобы познакомиться и обсудить задачу
+          durationMinutes: 30
+    MeetingTypeList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MeetingType'
+          description: Meeting types, oldest first.
+          examples:
+            - - id: intro
+                name: Знакомство
+                description: Короткий звонок, чтобы познакомиться и обсудить задачу
+                durationMinutes: 30
+      description: Meeting types in creation order, oldest first.
 servers:
-  - url: http://localhost:8000
-    description: Local Laravel backend
+  - url: /
+    description: 'Same origin as the SPA: every path starts with /api'
     variables: {}

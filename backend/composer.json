@@ -23,7 +23,8 @@
         "mockery/mockery": "^1.6",
         "nunomaduro/collision": "^8.6",
         "pestphp/pest": "^5.3",
-        "pestphp/pest-plugin-laravel": "^5.0"
+        "pestphp/pest-plugin-laravel": "^5.0",
+        "studio-design/gesso": "2.11.1"
     },
     "autoload": {
         "psr-4": {
@@ -43,6 +44,7 @@
             "@php -r \"file_exists('.env') || copy('.env.example', '.env');\"",
             "@php -r \"if (! preg_match('/^APP_KEY=\\S/m', file_get_contents('.env'))) { passthru(escapeshellarg(PHP_BINARY).' artisan key:generate --ansi', \\$code); exit(\\$code); }\"",
             "@php artisan migrate --force",
+            "@php artisan db:seed --class=DemoMeetingTypesSeeder --force",
             "npm install --ignore-scripts",
             "npm run build"
         ],
