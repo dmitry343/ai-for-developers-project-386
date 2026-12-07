@@ -1,3 +1,6 @@
+@import 'tailwindcss';
+@import '@nuxt/ui';
+
 /* Design tokens and base styles shared by every page; component styles stay scoped in their .vue files. */
 :root {
   --color-bg: #ffffff;

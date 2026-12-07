@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ru } from '@nuxt/ui/locale'
 const { serviceName } = useAppConfig()
 
 // Pages set only their own part of the title; the home page sets none and gets the bare service name.
@@ -9,8 +10,10 @@ useHead({
 </script>
 
 <template>
-  <NuxtRouteAnnouncer />
-  <NuxtLayout>
-    <NuxtPage />
-  </NuxtLayout>
+  <UApp :locale="ru">
+    <NuxtRouteAnnouncer />
+    <NuxtLayout>
+      <NuxtPage />
+    </NuxtLayout>
+  </UApp>
 </template>
