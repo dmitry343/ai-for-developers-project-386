@@ -219,6 +219,25 @@ Settings → Actions → General → Workflow permissions → включить
 переменной. Смена правил не затрагивает уже существующие Встречи. После изменения переменных при
 закешированной конфигурации (`php artisan optimize`) кеш нужно пересобрать.
 
+### Бронирование и непересечение Встреч
+
+Бронирование (`POST /api/meeting-types/{id}/meetings`) принимает старт, только если он входит в Свободные
+слоты на момент запроса; иначе — 409 `slot_unavailable` (занято, прошло, вне Окна, вне сетки, вне Рабочего
+времени — без подробностей о чужих Встречах). Две Встречи не пересекаются никогда
+([ADR-0002](docs/adr/0002-sqlite-everywhere-db-enforced-no-overlap.md)): проверка и вставка идут в одной
+транзакции `IMMEDIATE`, а триггеры `BEFORE INSERT`/`BEFORE UPDATE` таблицы `meetings` отклоняют любое
+пересечение `[начало, конец)` при любой записи (примыкание разрешено) — это тоже 409. Если SQLite осталась
+занята дольше `busy_timeout` (5 с), ответ — 503 `service_unavailable` с `Retry-After: 1`: это не конфликт,
+запрос можно повторить. Начало и конец Встреч хранятся в UTC в одном формате `Y-m-d H:i:s`.
+
+Сообщения валидации — на русском (`backend/lang/ru/validation.php`, `APP_LOCALE=ru` по умолчанию; в уже
+созданном `backend/.env` с `APP_LOCALE=en` замените значение на `ru`).
+
+Конкурентный тест (`backend/tests/Feature/ConcurrentBookingTest.php`, часть `composer test`) запускает
+10 отдельных PHP-процессов (`backend/tests/Concurrency/book-meeting.php`) на временной файловой SQLite;
+они стартуют по барьеру и бронируют один слот (и пересекающиеся слоты разных Типов встреч): успевает ровно
+один, остальные получают 409, `SQLITE_BUSY` не бывает.
+
 ### Фоновые процессы
 
 Laravel и Nuxt можно запустить в фоне через [pitchfork](https://pitchfork.jdx.dev), встроенный в mise
@@ -280,7 +299,8 @@ const { data, status, refresh } = useLazyAsyncData(
 
 Замечания vacuum исправляются в `api/main.tsp` (описания, `@example`, `@opExample`), а не в `openapi.yaml`.
 Общие ответы-ошибки — шаблоны с действием операции (`CommonErrors<"listing free slots">`,
-`MeetingTypeNotFoundResponse<…>`): так у каждого ответа своё описание и правило `description-duplication`
+`MeetingTypeNotFoundResponse<…>`, `ValidationFailedResponse<…>`, `SlotUnavailableResponse<…>`,
+`ServiceUnavailableResponse<…>` с заголовком `Retry-After` — 503 подключается только к операциям записи): так у каждого ответа своё описание и правило `description-duplication`
 не срабатывает.
 Если проверка сообщает об устаревших файлах, выполните `mise run generate` и закоммитьте результат.
 

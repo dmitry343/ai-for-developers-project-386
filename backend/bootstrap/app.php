@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\ApiErrorRenderer;
+use App\Scheduling\SlotUnavailable;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -18,4 +19,6 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions): void {
         // Under /api every error is the contract's Error JSON, whatever the Accept header.
         $exceptions->render(new ApiErrorRenderer);
+        // A taken slot is an expected answer (409), not a failure worth a log entry.
+        $exceptions->dontReport(SlotUnavailable::class);
     })->create();

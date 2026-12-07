@@ -19,6 +19,28 @@ export type BookingWindow = {
 };
 
 /**
+ * Бронирование: what the guest sends to book a free slot.
+ */
+export type CreateMeetingRequest = {
+    /**
+     * Start of the meeting, one of the free slots; ISO 8601 with a mandatory offset, any offset.
+     */
+    start: string;
+    /**
+     * Guest name, any characters; trimmed.
+     */
+    guestName: string;
+    /**
+     * Guest email, checked for syntax only; trimmed, otherwise stored as entered.
+     */
+    guestEmail: string;
+    /**
+     * Optional comment for the owner, plain text with line breaks; empty after trimming means none.
+     */
+    guestComment?: string;
+};
+
+/**
  * Body of every failed response under `/api`, whatever the `Accept` header.
  */
 export type Error = {
@@ -59,6 +81,40 @@ export type Health = {
 export type HealthStatus = 'ok';
 
 /**
+ * Встреча: a booked interval `[start, end)` of a meeting type; meetings never overlap.
+ */
+export type Meeting = {
+    /**
+     * ULID of the meeting, lower case.
+     */
+    id: string;
+    /**
+     * The meeting type the guest booked.
+     */
+    meetingType: MeetingTypeSummary;
+    /**
+     * Start of the meeting, with the offset of the owner time zone.
+     */
+    start: string;
+    /**
+     * End of the meeting (start plus the duration of its type), with the offset of the owner time zone.
+     */
+    end: string;
+    /**
+     * Guest name.
+     */
+    guestName: string;
+    /**
+     * Guest email as entered.
+     */
+    guestEmail: string;
+    /**
+     * Guest comment; `null` when there is none.
+     */
+    guestComment: string | null;
+};
+
+/**
  * Template of a meeting that guests book; never changes after creation.
  */
 export type MeetingType = {
@@ -88,6 +144,20 @@ export type MeetingTypeList = {
      * Meeting types, oldest first.
      */
     items: Array<MeetingType>;
+};
+
+/**
+ * The meeting type a meeting belongs to.
+ */
+export type MeetingTypeSummary = {
+    /**
+     * Id of the meeting type.
+     */
+    id: string;
+    /**
+     * Name of the meeting type.
+     */
+    name: string;
 };
 
 /**
@@ -188,6 +258,55 @@ export type GetMeetingTypeResponses = {
 };
 
 export type GetMeetingTypeResponse = GetMeetingTypeResponses[keyof GetMeetingTypeResponses];
+
+export type CreateMeetingData = {
+    /**
+     * The chosen free slot and the guest data.
+     */
+    body: CreateMeetingRequest;
+    path: {
+        /**
+         * Id of the meeting type; any unknown or malformed value answers 404.
+         */
+        meetingTypeId: string;
+    };
+    query?: never;
+    url: '/api/meeting-types/{meetingTypeId}/meetings';
+};
+
+export type CreateMeetingErrors = {
+    /**
+     * Unknown meeting type while booking a meeting: no meeting type has this id, whatever its format.
+     */
+    404: Error;
+    /**
+     * The start is not among the current free slots while booking a meeting, for whatever reason; nothing is disclosed about other meetings.
+     */
+    409: Error;
+    /**
+     * Invalid request fields while booking a meeting; `errors` lists the messages per field of the request.
+     */
+    422: Error;
+    /**
+     * Unexpected server failure while booking a meeting; details are written to the server log only.
+     */
+    500: Error;
+    /**
+     * The database stayed busy while booking a meeting; not a conflict, the same request may be retried after `Retry-After` seconds.
+     */
+    503: Error;
+};
+
+export type CreateMeetingError = CreateMeetingErrors[keyof CreateMeetingErrors];
+
+export type CreateMeetingResponses = {
+    /**
+     * The booked meeting.
+     */
+    201: Meeting;
+};
+
+export type CreateMeetingResponse = CreateMeetingResponses[keyof CreateMeetingResponses];
 
 export type ListSlotsData = {
     body?: never;

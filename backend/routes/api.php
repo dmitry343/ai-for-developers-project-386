@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\FreeSlotsController;
 use App\Http\Controllers\HealthController;
+use App\Http\Controllers\MeetingController;
 use App\Http\Controllers\MeetingTypeController;
 use Illuminate\Support\Facades\Route;
 
@@ -14,3 +15,4 @@ Route::get('/meeting-types', [MeetingTypeController::class, 'index'])->name('api
 // {meetingType} is the public string id; an unknown one is a 404 `not_found` (ModelNotFoundException).
 Route::get('/meeting-types/{meetingType}', [MeetingTypeController::class, 'show'])->name('api.meeting-types.show');
 Route::get('/meeting-types/{meetingType}/slots', FreeSlotsController::class)->name('api.meeting-types.slots');
+Route::post('/meeting-types/{meetingType}/meetings', [MeetingController::class, 'store'])->name('api.meetings.store');

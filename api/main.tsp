@@ -98,6 +98,34 @@ model MeetingTypeNotFoundResponse<Action extends valueof string> {
 /** Error responses every operation except the health check may return; `Action` names the operation. */
 alias CommonErrors<Action extends valueof string> = InternalServerErrorResponse<Action>;
 
+/** Invalid request fields; `errors` lists the messages per field of the request. */
+@error
+@doc("Invalid request fields while ${Action}; `errors` lists the messages per field of the request.")
+model ValidationFailedResponse<Action extends valueof string> {
+  @statusCode statusCode: 422;
+  @body body: Error;
+}
+
+/** The requested start is not among the current free slots; nothing is disclosed about other meetings. */
+@error
+@doc("The start is not among the current free slots while ${Action}, for whatever reason; nothing is disclosed about other meetings.")
+model SlotUnavailableResponse<Action extends valueof string> {
+  @statusCode statusCode: 409;
+  @body body: Error;
+}
+
+/** The database stayed busy; not a conflict, the same request may be retried. */
+@error
+@doc("The database stayed busy while ${Action}; not a conflict, the same request may be retried after `Retry-After` seconds.")
+model ServiceUnavailableResponse<Action extends valueof string> {
+  @statusCode statusCode: 503;
+
+  /** Seconds to wait before retrying the same request. */
+  @header("Retry-After") retryAfter: int32;
+
+  @body body: Error;
+}
+
 /** Path parameter of the operations of one meeting type. */
 model MeetingTypeIdParameter {
   /** Id of the meeting type; any unknown or malformed value answers 404. */
@@ -349,4 +377,244 @@ interface MeetingTypes {
     | SlotsResponse
     | MeetingTypeNotFoundResponse<"listing free slots">
     | CommonErrors<"listing free slots">;
+}
+
+/** Бронирование: what the guest sends to book a free slot. */
+@example(#{
+  start: offsetDateTime.fromISO("2026-12-08T10:00:00+03:00"),
+  guestName: "Анна Иванова",
+  guestEmail: "anna@example.com",
+  guestComment: "Хочу обсудить запуск проекта",
+})
+model CreateMeetingRequest {
+  /** Start of the meeting, one of the free slots; ISO 8601 with a mandatory offset, any offset. */
+  @example(offsetDateTime.fromISO("2026-12-08T10:00:00+03:00"))
+  start: offsetDateTime;
+
+  /** Guest name, any characters; trimmed. */
+  @minLength(1)
+  @maxLength(100)
+  @example("Анна Иванова")
+  guestName: string;
+
+  /** Guest email, checked for syntax only; trimmed, otherwise stored as entered. */
+  @minLength(1)
+  @maxLength(254)
+  @example("anna@example.com")
+  guestEmail: string;
+
+  /** Optional comment for the owner, plain text with line breaks; empty after trimming means none. */
+  @maxLength(1000)
+  @example("Хочу обсудить запуск проекта")
+  guestComment?: string;
+}
+
+/** The meeting type a meeting belongs to. */
+@example(#{ id: "intro", name: "Знакомство" })
+model MeetingTypeSummary {
+  /** Id of the meeting type. */
+  @example("intro")
+  id: string;
+
+  /** Name of the meeting type. */
+  @example("Знакомство")
+  name: string;
+}
+
+/** Встреча: a booked interval `[start, end)` of a meeting type; meetings never overlap. */
+@example(#{
+  id: "01kc0q3t9v6s8w2y4a5b7c9d1e",
+  meetingType: #{ id: "intro", name: "Знакомство" },
+  start: offsetDateTime.fromISO("2026-12-08T10:00:00+03:00"),
+  end: offsetDateTime.fromISO("2026-12-08T10:30:00+03:00"),
+  guestName: "Анна Иванова",
+  guestEmail: "anna@example.com",
+  guestComment: "Хочу обсудить запуск проекта",
+})
+model Meeting {
+  /** ULID of the meeting, lower case. */
+  @pattern("^[0-9a-hjkmnp-tv-z]{26}$")
+  @example("01kc0q3t9v6s8w2y4a5b7c9d1e")
+  id: string;
+
+  /** The meeting type the guest booked. */
+  meetingType: MeetingTypeSummary;
+
+  /** Start of the meeting, with the offset of the owner time zone. */
+  @example(offsetDateTime.fromISO("2026-12-08T10:00:00+03:00"))
+  start: offsetDateTime;
+
+  /** End of the meeting (start plus the duration of its type), with the offset of the owner time zone. */
+  @example(offsetDateTime.fromISO("2026-12-08T10:30:00+03:00"))
+  end: offsetDateTime;
+
+  /** Guest name. */
+  @example("Анна Иванова")
+  guestName: string;
+
+  /** Guest email as entered. */
+  @example("anna@example.com")
+  guestEmail: string;
+
+  /** Guest comment; `null` when there is none. */
+  @example("Хочу обсудить запуск проекта")
+  guestComment: string | null;
+}
+
+/** The booked meeting. */
+model MeetingCreatedResponse {
+  @statusCode statusCode: 201;
+  @body body: Meeting;
+}
+
+@route("/api/meeting-types/{meetingTypeId}/meetings")
+interface Meetings {
+  /**
+   * Бронирование: books a meeting of the meeting type at a start that is a free slot at the moment of
+   * the request. Two meetings never overlap, whatever the order of concurrent requests.
+   */
+  @post
+  @tag("Guest")
+  @operationId("createMeeting")
+  @opExample(
+    #{
+      parameters: #{
+        meetingTypeId: "intro",
+        body: #{
+          start: offsetDateTime.fromISO("2026-12-08T10:00:00+03:00"),
+          guestName: "Анна Иванова",
+          guestEmail: "anna@example.com",
+          guestComment: "Хочу обсудить запуск проекта",
+        },
+      },
+      returnType: #{
+        statusCode: 201,
+        body: #{
+          id: "01kc0q3t9v6s8w2y4a5b7c9d1e",
+          meetingType: #{ id: "intro", name: "Знакомство" },
+          start: offsetDateTime.fromISO("2026-12-08T10:00:00+03:00"),
+          end: offsetDateTime.fromISO("2026-12-08T10:30:00+03:00"),
+          guestName: "Анна Иванова",
+          guestEmail: "anna@example.com",
+          guestComment: "Хочу обсудить запуск проекта",
+        },
+      },
+    },
+    #{ title: "Booked meeting" }
+  )
+  @opExample(
+    #{
+      parameters: #{
+        meetingTypeId: "no-such-type",
+        body: #{
+          start: offsetDateTime.fromISO("2026-12-08T10:00:00+03:00"),
+          guestName: "Анна Иванова",
+          guestEmail: "anna@example.com",
+        },
+      },
+      returnType: #{
+        statusCode: 404,
+        body: #{ code: ErrorCode.not_found, message: "Ресурс не найден." },
+      },
+    },
+    #{ title: "Unknown meeting type" }
+  )
+  @opExample(
+    #{
+      parameters: #{
+        meetingTypeId: "consultation",
+        body: #{
+          start: offsetDateTime.fromISO("2026-12-08T10:00:00+03:00"),
+          guestName: "Пётр Смирнов",
+          guestEmail: "petr@example.com",
+        },
+      },
+      returnType: #{
+        statusCode: 409,
+        body: #{
+          code: ErrorCode.slot_unavailable,
+          message: "Это время уже недоступно. Выберите другое время.",
+        },
+      },
+    },
+    #{ title: "Slot unavailable" }
+  )
+  @opExample(
+    #{
+      parameters: #{
+        meetingTypeId: "intro",
+        body: #{
+          start: offsetDateTime.fromISO("2026-12-08T10:00:00+03:00"),
+          guestName: "Анна Иванова",
+          guestEmail: "anna",
+        },
+      },
+      returnType: #{
+        statusCode: 422,
+        body: #{
+          code: ErrorCode.validation_failed,
+          message: "Проверьте введённые данные.",
+          errors: #{
+            guestEmail: #[
+              "Поле «email» должно быть корректным адресом электронной почты."
+            ],
+          },
+        },
+      },
+    },
+    #{ title: "Invalid email" }
+  )
+  @opExample(
+    #{
+      parameters: #{
+        meetingTypeId: "intro",
+        body: #{
+          start: offsetDateTime.fromISO("2026-12-08T10:00:00+03:00"),
+          guestName: "Анна Иванова",
+          guestEmail: "anna@example.com",
+        },
+      },
+      returnType: #{
+        statusCode: 503,
+        retryAfter: 1,
+        body: #{
+          code: ErrorCode.service_unavailable,
+          message: "Сервис временно занят. Повторите запрос.",
+        },
+      },
+    },
+    #{ title: "Database busy" }
+  )
+  @opExample(
+    #{
+      parameters: #{
+        meetingTypeId: "intro",
+        body: #{
+          start: offsetDateTime.fromISO("2026-12-08T10:00:00+03:00"),
+          guestName: "Анна Иванова",
+          guestEmail: "anna@example.com",
+        },
+      },
+      returnType: #{
+        statusCode: 500,
+        body: #{
+          code: ErrorCode.internal_error,
+          message: "Внутренняя ошибка сервера.",
+        },
+      },
+    },
+    #{ title: "Internal error" }
+  )
+  create(
+    ...MeetingTypeIdParameter,
+
+    /** The chosen free slot and the guest data. */
+    @body body: CreateMeetingRequest,
+  ):
+    | MeetingCreatedResponse
+    | MeetingTypeNotFoundResponse<"booking a meeting">
+    | SlotUnavailableResponse<"booking a meeting">
+    | ValidationFailedResponse<"booking a meeting">
+    | ServiceUnavailableResponse<"booking a meeting">
+    | CommonErrors<"booking a meeting">;
 }

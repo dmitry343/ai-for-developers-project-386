@@ -1,6 +1,14 @@
 <script setup lang="ts">
 import { parseDate, type DateValue } from '@internationalized/date'
-import { getMeetingType, listSlots, type MeetingType, type Slots } from '~/api/generated'
+import {
+  createMeeting,
+  getMeetingType,
+  listSlots,
+  type Meeting,
+  type MeetingType,
+  type Slots,
+} from '~/api/generated'
+import type { GuestDetails } from '~/components/GuestBookingForm.vue'
 
 const route = useRoute()
 const meetingTypeId = computed(() => String(route.params.id))
@@ -58,6 +66,77 @@ watch(timeZone, () => {
   if (selectedStart.value !== null)
     selectedDayKey.value = dayKeyOf(selectedStart.value, timeZone.value)
 })
+
+// Choosing a time swaps the calendar for the guest form; a booked meeting replaces the whole page.
+const phase = ref<'pick' | 'form'>('pick')
+const guest = ref<GuestDetails>({ guestName: '', guestEmail: '', guestComment: '' })
+const fieldErrors = ref<Partial<Record<keyof GuestDetails, string>>>({})
+const conflict = ref<string | null>(null)
+const submitError = ref<string | null>(null)
+const submitting = ref(false)
+const booked = ref<Meeting | null>(null)
+
+const SLOT_UNAVAILABLE = 'Это время уже недоступно. Выберите другое время.'
+const REQUEST_FAILED = 'Не удалось выполнить запрос. Попробуйте ещё раз.'
+
+const chooseTime = (slot: number) => {
+  selectedStart.value = slot
+  conflict.value = null
+  submitError.value = null
+  phase.value = 'form'
+}
+
+const isGuestField = (field: string): field is keyof GuestDetails =>
+  field === 'guestName' || field === 'guestEmail' || field === 'guestComment'
+
+const book = async () => {
+  if (selectedStart.value === null || submitting.value) return
+  submitting.value = true
+  submitError.value = null
+  try {
+    const { data: meeting, error } = await createMeeting({
+      path: { meetingTypeId: meetingTypeId.value },
+      body: {
+        start: new Date(selectedStart.value).toISOString(),
+        guestName: guest.value.guestName,
+        guestEmail: guest.value.guestEmail,
+        ...(guest.value.guestComment.trim() ? { guestComment: guest.value.guestComment } : {}),
+      },
+    })
+    if (meeting) {
+      booked.value = meeting
+      window.scrollTo({ top: 0 })
+      return
+    }
+    // The client's own texts by `code`; the server's message is only the fallback.
+    if (error?.code === 'slot_unavailable') {
+      // Back to the calendar on the same day, with fresh slots; no time is chosen for the guest.
+      selectedStart.value = null
+      conflict.value = SLOT_UNAVAILABLE
+      phase.value = 'pick'
+      await refresh()
+    } else if (error?.code === 'validation_failed' && error.errors) {
+      fieldErrors.value = Object.fromEntries(
+        Object.entries(error.errors).flatMap(([field, messages]) =>
+          isGuestField(field) && messages[0] ? [[field, messages[0]]] : [],
+        ),
+      )
+      if (Object.keys(fieldErrors.value).length === 0) submitError.value = error.message
+    } else if (
+      error?.code === 'service_unavailable' ||
+      error?.code === 'internal_error' ||
+      !error
+    ) {
+      submitError.value = REQUEST_FAILED
+    } else {
+      submitError.value = error.message || REQUEST_FAILED
+    }
+  } catch {
+    submitError.value = REQUEST_FAILED
+  } finally {
+    submitting.value = false
+  }
+}
 
 const selectedDay = computed(() =>
   selectedDayKey.value ? dayByKey.value.get(selectedDayKey.value) : undefined,
@@ -135,6 +214,8 @@ const isDayWithoutSlots = (date: DateValue) =>
       <USkeleton class="h-72 w-full" />
     </div>
 
+    <BookingConfirmation v-else-if="booked" :meeting="booked" :time-zone="timeZone" />
+
     <div
       v-else
       class="grid overflow-hidden rounded-xl border border-default lg:grid-cols-[300px_1fr]"
@@ -155,7 +236,7 @@ const isDayWithoutSlots = (date: DateValue) =>
         <p v-if="data.meetingType.description" class="whitespace-pre-line text-muted">
           {{ data.meetingType.description }}
         </p>
-        <div v-if="selectedStart !== null" class="rounded-lg bg-elevated p-3">
+        <div v-if="phase === 'form' && selectedStart !== null" class="rounded-lg bg-elevated p-3">
           <p class="font-medium first-letter:uppercase">
             {{ formatDayKey(dayKeyOf(selectedStart, timeZone)) }}
           </p>
@@ -165,9 +246,43 @@ const isDayWithoutSlots = (date: DateValue) =>
       </aside>
 
       <section
+        v-if="phase === 'form'"
+        class="min-w-0 p-4 sm:p-6 md:max-w-md"
+        aria-label="Данные для бронирования"
+      >
+        <UButton
+          variant="link"
+          color="neutral"
+          class="mb-4 px-0"
+          icon="i-lucide-arrow-left"
+          @click="phase = 'pick'"
+        >
+          Изменить время
+        </UButton>
+        <GuestBookingForm
+          v-model="guest"
+          :field-errors="fieldErrors"
+          :error="submitError"
+          :submitting="submitting"
+          @submit="book"
+          @edit="(field) => delete fieldErrors[field]"
+        />
+      </section>
+
+      <section
+        v-else
         class="grid min-w-0 gap-6 p-4 sm:p-6 md:grid-cols-[auto_1fr]"
         aria-label="Выбор времени"
       >
+        <UAlert
+          v-if="conflict"
+          class="md:col-span-2"
+          color="error"
+          variant="subtle"
+          icon="i-lucide-circle-alert"
+          :title="conflict"
+          role="alert"
+        />
         <UEmpty
           v-if="!hasAnySlots"
           class="md:col-span-2"
@@ -205,7 +320,7 @@ const isDayWithoutSlots = (date: DateValue) =>
                     color="neutral"
                     block
                     :aria-pressed="slot === selectedStart"
-                    @click="selectedStart = slot"
+                    @click="chooseTime(slot)"
                   >
                     {{ formatTime(slot, timeZone) }}
                   </UButton>
