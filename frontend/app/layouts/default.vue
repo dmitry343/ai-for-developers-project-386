@@ -14,6 +14,16 @@ const { serviceName } = useAppConfig()
           </span>
           {{ serviceName }}
         </NuxtLink>
+        <!-- PROTOTYPE: entry to the Owner section, per «Как Владелец попадает в свой раздел». -->
+        <UButton
+          to="/owner"
+          variant="ghost"
+          color="neutral"
+          class="ml-auto"
+          icon="i-lucide-user-round-cog"
+        >
+          Для владельца
+        </UButton>
       </div>
     </header>
     <main class="container content">

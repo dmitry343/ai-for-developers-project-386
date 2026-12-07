@@ -50,24 +50,27 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
       </button>
     </div>
     <div v-if="open" class="mt-2 grid gap-1 border-t border-white/30 pt-2">
-      <label
-        ><input v-model="controls.conflictNext" type="checkbox" /> следующее Бронирование → 409
-        (время заняли)</label
-      >
-      <label
-        ><input v-model="controls.serverError" type="checkbox" /> следующее Бронирование →
-        503</label
-      >
-      <label
-        ><input v-model="controls.noSlots" type="checkbox" /> нет ни одного Свободного слота</label
-      >
-      <label
-        ><input v-model="controls.spoofedTz" type="checkbox" /> браузер сообщает Atlantic/Reykjavik
-        (Tor)</label
-      >
-      <NuxtLink class="underline" :to="{ path: '/book/unknown-type', query: route.query }"
-        >открыть неизвестный Тип встречи (404)</NuxtLink
-      >
+      <slot>
+        <label
+          ><input v-model="controls.conflictNext" type="checkbox" /> следующее Бронирование → 409
+          (время заняли)</label
+        >
+        <label
+          ><input v-model="controls.serverError" type="checkbox" /> следующее Бронирование →
+          503</label
+        >
+        <label
+          ><input v-model="controls.noSlots" type="checkbox" /> нет ни одного Свободного
+          слота</label
+        >
+        <label
+          ><input v-model="controls.spoofedTz" type="checkbox" /> браузер сообщает
+          Atlantic/Reykjavik (Tor)</label
+        >
+        <NuxtLink class="underline" :to="{ path: '/book/unknown-type', query: route.query }"
+          >открыть неизвестный Тип встречи (404)</NuxtLink
+        >
+      </slot>
     </div>
   </div>
 </template>
