@@ -1,5 +1,5 @@
 // Web server of the local e2e stack (docs/adr/0005-e2e-local-stack-in-check-docker-in-ci.md).
-// Repeats the routing rules of the Docker image's Caddyfile (docs/adr/0004-spa-frontend-single-frankenphp-process.md):
+// Repeats the routing rules of the Docker image's docker/Caddyfile (docs/adr/0004-spa-frontend-single-frankenphp-process.md):
 //   1. /api/* and /up are proxied to Laravel (`php artisan serve`);
 //   2. an existing file of the SPA build is served as is; /_nuxt/* is immutable;
 //   3. any other path gets index.html (no-cache), so nested routes open and reload directly.

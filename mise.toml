@@ -121,7 +121,7 @@ run = "npm run build"
 description = "Every check: PHP and Composer versions, API contract, composer check, npm run check and e2e tests"
 depends = ["check:env"]
 # test:e2e runs after the parallel checks: its `nuxt build` and `nuxt typecheck` both write frontend/.nuxt/.
-run = [{ tasks = ["check:api", "check:backend", "check:frontend"] }, { task = "test:e2e" }]
+run = [{ tasks = ["check:api", "check:backend", "check:frontend", "check:docker"] }, { task = "test:e2e" }]
 
 [tasks."check:api"]
 description = "TypeSpec format, OpenAPI and SDK up to date with TypeSpec, vacuum lint of OpenAPI"
@@ -141,6 +141,19 @@ run = "composer check"
 description = "npm run check: Oxlint, oxfmt, nuxt typecheck"
 dir = "frontend"
 run = "npm run check"
+
+[tasks."check:docker"]
+description = "Dockerfile version ARGs equal the pins in mise.toml (no Docker needed)"
+run = "scripts/check-docker-versions.sh"
+
+# Docker tasks need a running Docker daemon; they are not part of `check` and run in the CI job `docker`.
+[tasks."docker:smoke"]
+description = "Build the Docker image and smoke-test it: routing, demo meeting types, /data across restarts"
+run = "scripts/docker-smoke.sh"
+
+[tasks."test:e2e:docker"]
+description = "Build the Docker image and run the e2e tests against a fresh container without a volume"
+run = "scripts/docker-e2e.sh"
 
 # Background processes, managed with `mise daemons start|stop|status|logs`.
 [daemons.backend]

@@ -160,6 +160,29 @@ mise run hooks:install   # hk install --mise: хук запускает hk че�
 Сторонние actions закреплены по полному SHA коммита с версией в комментарии, токен workflow
 только на чтение (`contents: read`). Файл `hexlet-check.yml` — отдельная проверка Хекслета, его не изменяем.
 
+### Релизы (release-please)
+
+У приложения одна версия ([ADR-0007](docs/adr/0007-single-app-version-release-please-squash.md)).
+[`.github/workflows/release-please.yml`](.github/workflows/release-please.yml) на каждый push в `main` запускает
+[release-please](https://github.com/googleapis/release-please-action) и держит открытым Release PR
+со следующей версией и корневым `CHANGELOG.md`. После слияния Release PR появляются тег `v<версия>` и GitHub Release.
+Docker-образ не публикуется, версия в приложении не показывается.
+
+- Конфигурация: [`release-please-config.json`](release-please-config.json) — один пакет `.` типа `simple`,
+  теги `v*`, первый релиз `0.1.0` (`initial-version`), до `1.0.0` `feat` поднимает minor (`bump-minor-pre-major`).
+  [`.release-please-manifest.json`](.release-please-manifest.json) начинается с `{}`, дальше его ведёт release-please.
+  `CHANGELOG.md` release-please создаёт сам в первом Release PR.
+- В CHANGELOG попадают `feat`, `fix`, `perf`, `revert`; остальные типы скрыты. Источник записей — squash-коммиты,
+  то есть заголовки PR, поэтому PR сливаются только squash-ом с заголовком в Conventional Commits.
+- `1.0.0` выпускается строкой `Release-As: 1.0.0` в описании PR, когда выполнены все исходные требования.
+- Release PR сливает только пользователь.
+- Токен — `GITHUB_TOKEN` с правами `contents: write`, `pull-requests: write`, `issues: write` (метки `autorelease: *`).
+  CI на Release PR сам не запускается: нажмите «Approve workflows to run» в PR, если проверка нужна.
+
+Однократная ручная настройка репозитория (без неё workflow падает при создании Release PR):
+Settings → Actions → General → Workflow permissions → включить
+«Allow GitHub Actions to create and approve pull requests».
+
 ### Разработка: SPA и прокси `/api`
 
 Фронтенд — SPA (`ssr: false`, [ADR-0004](docs/adr/0004-spa-frontend-single-frankenphp-process.md)):
@@ -309,6 +332,50 @@ cd backend && APP_ENV=e2e DB_DATABASE="$PWD/database/e2e.sqlite" \
   sh -c 'php artisan e2e:prepare && php artisan serve --host=127.0.0.1 --port=8100 --no-reload'
 cd frontend && npm run build && node scripts/e2e-server.mjs   # http://localhost:3100
 ```
+
+## Запуск в Docker
+
+Корневой [`Dockerfile`](Dockerfile) собирает один образ: SPA и Laravel API отдаёт один процесс
+[FrankenPHP](https://frankenphp.dev) (классический режим, не worker mode) на `0.0.0.0:$PORT`, по умолчанию 8080
+([ADR-0004](docs/adr/0004-spa-frontend-single-frankenphp-process.md)). Внешняя БД не нужна: SQLite лежит в `/data`.
+
+```bash
+docker build -t calendar-calls .
+docker run --rm -e PORT=8080 -p 8080:8080 -v calendar-data:/data calendar-calls   # http://localhost:8080
+```
+
+- Без `-v calendar-data:/data` данные живут, пока жив контейнер: следующий запуск начнёт с чистой БД.
+- При каждом старте entrypoint ([`docker/entrypoint.sh`](docker/entrypoint.sh)) выполняет `migrate --force`,
+  добавляет недостающие демо-Типы встреч и `optimize`, затем запускает FrankenPHP.
+- `APP_KEY` берётся из окружения; если его нет, он один раз генерируется в `/data/app-key` и переиспользуется
+  при следующих запусках с тем же томом.
+- В образе `APP_ENV=production`, `APP_DEBUG=false`, логи в stderr (`docker logs`), `DB_DATABASE=/data/database.sqlite`.
+  Процесс работает от непривилегированного пользователя `app`; `HEALTHCHECK` и `VOLUME` в образе нет.
+- Маршрутизация — [`docker/Caddyfile`](docker/Caddyfile): `/api/*` и `/up` идут в Laravel, существующий файл
+  сборки SPA (`/srv/spa`) отдаётся как есть, любой другой путь получает `index.html`. `/_nuxt/*` кешируются
+  навсегда (`immutable`), остальное — `no-cache`. Те же правила повторяет `frontend/scripts/e2e-server.mjs` (см. «e2e-стек»).
+
+Многоэтапная сборка: SPA на `node:24.14.0-trixie-slim`, зависимости PHP (`composer install --no-dev`) на образе
+FrankenPHP с Composer из `composer:2.11.3`, финальный образ `dunglas/frankenphp:1.13.5-php8.5.12-trixie`.
+Версии заданы через `ARG` и совпадают с `mise.toml` (Node.js — `[tools]`, PHP и Composer — `[vars]`):
+**Dockerfile обновляется в том же коммите, что и `mise.toml`**. Расхождение ловит `mise run check:docker`
+(входит в `mise run check`, Docker не нужен).
+
+Проверки образа требуют запущенного Docker и в `mise run check` не входят; в CI их выполняет задача `docker`
+workflow [`ci.yml`](.github/workflows/ci.yml):
+
+```bash
+mise run docker:smoke      # сборка и три запуска: с новым томом, повторно с тем же томом, без тома
+mise run test:e2e:docker   # сборка и набор Playwright против свежего контейнера без тома (порт 3200)
+```
+
+- `docker:smoke` ([`scripts/docker-smoke.sh`](scripts/docker-smoke.sh), порт 8180): `GET /`, `/book`, `/book/intro` —
+  200 HTML; `GET /api/no-such-route` — 404 `not_found`; `DELETE /api/meeting-types` — 405 с `Allow`, где есть `GET`;
+  `GET /api/health` — 200; ровно два демо-Типа встреч. Повторный запуск с тем же томом — снова два,
+  `/data/app-key` не изменился; запуск без тома — чистая БД и два демо-Типа встреч.
+- `test:e2e:docker` ([`scripts/docker-e2e.sh`](scripts/docker-e2e.sh)) запускает Playwright с `E2E_BASE_URL`:
+  в этом режиме `playwright.config.ts` не поднимает локальный стек, а ходит в заданный адрес.
+- `SKIP_BUILD=1` проверяет уже собранный образ (`IMAGE`, по умолчанию `calendar-calls:smoke` и `calendar-calls:e2e`).
 
 ## Проверки качества backend
 
