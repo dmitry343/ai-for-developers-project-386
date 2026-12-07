@@ -6,6 +6,7 @@ info:
 tags:
   - name: System
   - name: Guest
+  - name: Owner
 paths:
   /api/health:
     get:
@@ -62,6 +63,108 @@ paths:
                     message: Внутренняя ошибка сервера.
       tags:
         - Guest
+    post:
+      operationId: createMeetingType
+      description: |-
+        Creates a meeting type; it is added at the end of the catalog. An id that is already taken is a field
+        error of `id`. Meeting types are never changed or deleted.
+      parameters: []
+      responses:
+        '201':
+          description: The created meeting type.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingType'
+              examples:
+                Created meeting type:
+                  summary: Created meeting type
+                  value:
+                    id: strategy-session
+                    name: Стратегическая сессия
+                    description: Разбор целей на квартал
+                    durationMinutes: 90
+        '422':
+          description: Invalid request fields while creating a meeting type; `errors` lists the messages per field of the request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                Id already taken:
+                  summary: Id already taken
+                  value:
+                    code: validation_failed
+                    message: Проверьте введённые данные.
+                    errors:
+                      id:
+                        - Этот идентификатор уже занят. Выберите другой.
+        '500':
+          description: Unexpected server failure while creating a meeting type; details are written to the server log only.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                Internal error:
+                  summary: Internal error
+                  value:
+                    code: internal_error
+                    message: Внутренняя ошибка сервера.
+        '503':
+          description: The database stayed busy while creating a meeting type; not a conflict, the same request may be retried after `Retry-After` seconds.
+          headers:
+            Retry-After:
+              required: true
+              description: Seconds to wait before retrying the same request after the database stayed busy while creating a meeting type.
+              schema:
+                type: integer
+                format: int32
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                Database busy:
+                  summary: Database busy
+                  value:
+                    code: service_unavailable
+                    message: Сервис временно занят. Повторите запрос.
+      tags:
+        - Owner
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMeetingTypeRequest'
+            examples:
+              Internal error:
+                summary: Internal error
+                value:
+                  id: strategy-session
+                  name: Стратегическая сессия
+                  durationMinutes: 90
+              Database busy:
+                summary: Database busy
+                value:
+                  id: strategy-session
+                  name: Стратегическая сессия
+                  durationMinutes: 90
+              Id already taken:
+                summary: Id already taken
+                value:
+                  id: intro
+                  name: Знакомство
+                  durationMinutes: 30
+              Created meeting type:
+                summary: Created meeting type
+                value:
+                  id: strategy-session
+                  name: Стратегическая сессия
+                  description: Разбор целей на квартал
+                  durationMinutes: 90
+        description: The new meeting type.
   /api/meeting-types/{meetingTypeId}:
     get:
       operationId: getMeetingType
@@ -193,7 +296,7 @@ paths:
           headers:
             Retry-After:
               required: true
-              description: Seconds to wait before retrying the same request.
+              description: Seconds to wait before retrying the same request after the database stayed busy while booking a meeting.
               schema:
                 type: integer
                 format: int32
@@ -307,6 +410,58 @@ paths:
                     message: Внутренняя ошибка сервера.
       tags:
         - Guest
+  /api/meetings:
+    get:
+      operationId: listMeetings
+      description: |-
+        Lists the upcoming meetings of every meeting type, earliest start first: a meeting stays in the list
+        until its end, also outside the booking window. No paging.
+      parameters: []
+      responses:
+        '200':
+          description: The upcoming meetings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingList'
+              examples:
+                Upcoming meetings:
+                  summary: Upcoming meetings
+                  value:
+                    items:
+                      - id: 01kc0q3t9v6s8w2y4a5b7c9d1e
+                        meetingType:
+                          id: intro
+                          name: Знакомство
+                        start: '2026-12-08T10:00:00+03:00'
+                        end: '2026-12-08T10:30:00+03:00'
+                        guestName: Анна Иванова
+                        guestEmail: anna@example.com
+                        guestComment: Хочу обсудить запуск проекта
+                      - id: 01kc0q5x2m4n6p8r0s1t3v5w7y
+                        meetingType:
+                          id: consultation
+                          name: Консультация
+                        start: '2026-12-09T14:00:00+03:00'
+                        end: '2026-12-09T15:00:00+03:00'
+                        guestName: Пётр Смирнов
+                        guestEmail: petr@example.com
+                        guestComment: null
+                    ownerTimeZone: Europe/Moscow
+        '500':
+          description: Unexpected server failure while listing upcoming meetings; details are written to the server log only.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                Internal error:
+                  summary: Internal error
+                  value:
+                    code: internal_error
+                    message: Внутренняя ошибка сервера.
+      tags:
+        - Owner
 components:
   parameters:
     MeetingTypeIdParameter:
@@ -375,6 +530,50 @@ components:
           guestName: Анна Иванова
           guestEmail: anna@example.com
           guestComment: Хочу обсудить запуск проекта
+    CreateMeetingTypeRequest:
+      type: object
+      required:
+        - id
+        - name
+        - durationMinutes
+      properties:
+        id:
+          type: string
+          minLength: 3
+          maxLength: 64
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          description: |-
+            Unique identifier, part of the guest page address `/book/{id}`; cannot be changed later. Lower-case
+            Latin letters, digits and single hyphens between them.
+          examples:
+            - strategy-session
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Name shown to guests; trimmed.
+          examples:
+            - Стратегическая сессия
+        description:
+          type: string
+          maxLength: 1000
+          description: Optional plain text with line breaks; trimmed, empty after trimming means none.
+          examples:
+            - Разбор целей на квартал
+        durationMinutes:
+          type: integer
+          format: int32
+          minimum: 5
+          maximum: 720
+          description: Meeting length in minutes, any whole number in range.
+          examples:
+            - 90
+      description: What the owner sends to create a meeting type.
+      examples:
+        - id: strategy-session
+          name: Стратегическая сессия
+          description: Разбор целей на квартал
+          durationMinutes: 90
     Error:
       type: object
       required:
@@ -493,6 +692,33 @@ components:
           guestName: Анна Иванова
           guestEmail: anna@example.com
           guestComment: Хочу обсудить запуск проекта
+    MeetingList:
+      type: object
+      required:
+        - items
+        - ownerTimeZone
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Meeting'
+          description: Meetings whose end is later than the moment of the request, including one in progress, earliest start first.
+          examples:
+            - - id: 01kc0q3t9v6s8w2y4a5b7c9d1e
+                meetingType:
+                  id: intro
+                  name: Знакомство
+                start: '2026-12-08T10:00:00+03:00'
+                end: '2026-12-08T10:30:00+03:00'
+                guestName: Анна Иванова
+                guestEmail: anna@example.com
+                guestComment: Хочу обсудить запуск проекта
+        ownerTimeZone:
+          type: string
+          description: IANA name of the owner time zone, the offset of every moment of the list.
+          examples:
+            - Europe/Moscow
+      description: 'Предстоящие встречи: every meeting that has not ended yet, of any type, by start.'
     MeetingType:
       type: object
       required:

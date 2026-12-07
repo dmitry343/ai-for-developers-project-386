@@ -120,8 +120,9 @@ model SlotUnavailableResponse<Action extends valueof string> {
 model ServiceUnavailableResponse<Action extends valueof string> {
   @statusCode statusCode: 503;
 
-  /** Seconds to wait before retrying the same request. */
-  @header("Retry-After") retryAfter: int32;
+  @doc("Seconds to wait before retrying the same request after the database stayed busy while ${Action}.")
+  @header("Retry-After")
+  retryAfter: int32;
 
   @body body: Error;
 }
@@ -229,6 +230,48 @@ model SlotsResponse {
   @body body: Slots;
 }
 
+/** What the owner sends to create a meeting type. */
+@example(#{
+  id: "strategy-session",
+  name: "Стратегическая сессия",
+  description: "Разбор целей на квартал",
+  durationMinutes: 90,
+})
+model CreateMeetingTypeRequest {
+  /**
+   * Unique identifier, part of the guest page address `/book/{id}`; cannot be changed later. Lower-case
+   * Latin letters, digits and single hyphens between them.
+   */
+  @pattern("^[a-z0-9]+(-[a-z0-9]+)*$")
+  @minLength(3)
+  @maxLength(64)
+  @example("strategy-session")
+  id: string;
+
+  /** Name shown to guests; trimmed. */
+  @minLength(1)
+  @maxLength(100)
+  @example("Стратегическая сессия")
+  name: string;
+
+  /** Optional plain text with line breaks; trimmed, empty after trimming means none. */
+  @maxLength(1000)
+  @example("Разбор целей на квартал")
+  description?: string;
+
+  /** Meeting length in minutes, any whole number in range. */
+  @minValue(5)
+  @maxValue(720)
+  @example(90)
+  durationMinutes: int32;
+}
+
+/** The created meeting type. */
+model MeetingTypeCreatedResponse {
+  @statusCode statusCode: 201;
+  @body body: MeetingType;
+}
+
 @route("/api/meeting-types")
 interface MeetingTypes {
   /** Lists every meeting type in creation order, oldest first. */
@@ -272,6 +315,99 @@ interface MeetingTypes {
     #{ title: "Internal error" }
   )
   list(): MeetingTypeListResponse | CommonErrors<"listing meeting types">;
+
+  /**
+   * Creates a meeting type; it is added at the end of the catalog. An id that is already taken is a field
+   * error of `id`. Meeting types are never changed or deleted.
+   */
+  @post
+  @tag("Owner")
+  @operationId("createMeetingType")
+  @opExample(
+    #{
+      parameters: #{
+        body: #{
+          id: "strategy-session",
+          name: "Стратегическая сессия",
+          description: "Разбор целей на квартал",
+          durationMinutes: 90,
+        },
+      },
+      returnType: #{
+        statusCode: 201,
+        body: #{
+          id: "strategy-session",
+          name: "Стратегическая сессия",
+          description: "Разбор целей на квартал",
+          durationMinutes: 90,
+        },
+      },
+    },
+    #{ title: "Created meeting type" }
+  )
+  @opExample(
+    #{
+      parameters: #{
+        body: #{ id: "intro", name: "Знакомство", durationMinutes: 30 },
+      },
+      returnType: #{
+        statusCode: 422,
+        body: #{
+          code: ErrorCode.validation_failed,
+          message: "Проверьте введённые данные.",
+          errors: #{ id: #["Этот идентификатор уже занят. Выберите другой."] },
+        },
+      },
+    },
+    #{ title: "Id already taken" }
+  )
+  @opExample(
+    #{
+      parameters: #{
+        body: #{
+          id: "strategy-session",
+          name: "Стратегическая сессия",
+          durationMinutes: 90,
+        },
+      },
+      returnType: #{
+        statusCode: 503,
+        retryAfter: 1,
+        body: #{
+          code: ErrorCode.service_unavailable,
+          message: "Сервис временно занят. Повторите запрос.",
+        },
+      },
+    },
+    #{ title: "Database busy" }
+  )
+  @opExample(
+    #{
+      parameters: #{
+        body: #{
+          id: "strategy-session",
+          name: "Стратегическая сессия",
+          durationMinutes: 90,
+        },
+      },
+      returnType: #{
+        statusCode: 500,
+        body: #{
+          code: ErrorCode.internal_error,
+          message: "Внутренняя ошибка сервера.",
+        },
+      },
+    },
+    #{ title: "Internal error" }
+  )
+  create(
+    /** The new meeting type. */
+    @body body: CreateMeetingTypeRequest,
+  ):
+    | MeetingTypeCreatedResponse
+    | ValidationFailedResponse<"creating a meeting type">
+    | ServiceUnavailableResponse<"creating a meeting type">
+    | CommonErrors<"creating a meeting type">;
 
   /** Returns one meeting type by its id. */
   @get
@@ -617,4 +753,86 @@ interface Meetings {
     | ValidationFailedResponse<"booking a meeting">
     | ServiceUnavailableResponse<"booking a meeting">
     | CommonErrors<"booking a meeting">;
+}
+
+/** Предстоящие встречи: every meeting that has not ended yet, of any type, by start. */
+model MeetingList {
+  /** Meetings whose end is later than the moment of the request, including one in progress, earliest start first. */
+  @example(#[
+    #{
+      id: "01kc0q3t9v6s8w2y4a5b7c9d1e",
+      meetingType: #{ id: "intro", name: "Знакомство" },
+      start: offsetDateTime.fromISO("2026-12-08T10:00:00+03:00"),
+      end: offsetDateTime.fromISO("2026-12-08T10:30:00+03:00"),
+      guestName: "Анна Иванова",
+      guestEmail: "anna@example.com",
+      guestComment: "Хочу обсудить запуск проекта",
+    }
+  ])
+  items: Meeting[];
+
+  /** IANA name of the owner time zone, the offset of every moment of the list. */
+  @example("Europe/Moscow")
+  ownerTimeZone: string;
+}
+
+/** The upcoming meetings. */
+model MeetingListResponse {
+  @statusCode statusCode: 200;
+  @body body: MeetingList;
+}
+
+@route("/api/meetings")
+interface UpcomingMeetings {
+  /**
+   * Lists the upcoming meetings of every meeting type, earliest start first: a meeting stays in the list
+   * until its end, also outside the booking window. No paging.
+   */
+  @get
+  @tag("Owner")
+  @operationId("listMeetings")
+  @opExample(
+    #{
+      returnType: #{
+        statusCode: 200,
+        body: #{
+          items: #[
+            #{
+              id: "01kc0q3t9v6s8w2y4a5b7c9d1e",
+              meetingType: #{ id: "intro", name: "Знакомство" },
+              start: offsetDateTime.fromISO("2026-12-08T10:00:00+03:00"),
+              end: offsetDateTime.fromISO("2026-12-08T10:30:00+03:00"),
+              guestName: "Анна Иванова",
+              guestEmail: "anna@example.com",
+              guestComment: "Хочу обсудить запуск проекта",
+            },
+            #{
+              id: "01kc0q5x2m4n6p8r0s1t3v5w7y",
+              meetingType: #{ id: "consultation", name: "Консультация" },
+              start: offsetDateTime.fromISO("2026-12-09T14:00:00+03:00"),
+              end: offsetDateTime.fromISO("2026-12-09T15:00:00+03:00"),
+              guestName: "Пётр Смирнов",
+              guestEmail: "petr@example.com",
+              guestComment: null,
+            }
+          ],
+          ownerTimeZone: "Europe/Moscow",
+        },
+      },
+    },
+    #{ title: "Upcoming meetings" }
+  )
+  @opExample(
+    #{
+      returnType: #{
+        statusCode: 500,
+        body: #{
+          code: ErrorCode.internal_error,
+          message: "Внутренняя ошибка сервера.",
+        },
+      },
+    },
+    #{ title: "Internal error" }
+  )
+  list(): MeetingListResponse | CommonErrors<"listing upcoming meetings">;
 }

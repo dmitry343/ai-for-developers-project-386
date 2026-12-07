@@ -1,8 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
+import { createMeetingType, unique } from './support/api'
 
-// The meeting type page /book/{id} on the demo meeting types that `php artisan e2e:prepare` seeds
-// (decision #24). The backend runs on real time, so the tests take the free slots from the page's own
-// API response and only state what follows from them in the viewing time zone.
+// The meeting type page /book/{id} on meeting types each test creates through the API. The backend runs on
+// real time, so the tests take the free slots from the page's own API response and only state what follows
+// from them in the viewing time zone.
 
 interface SlotsBody {
   slots: string[]
@@ -53,16 +54,20 @@ const chooseTimeZone = async (page: Page, search: string, label: string) => {
 
 test('Гость из каталога переходит на страницу Типа встречи и видит Свободные слоты', async ({
   page,
+  request,
 }) => {
+  const meetingType = await createMeetingType(request, {
+    name: unique('Знакомство'),
+    durationMinutes: 30,
+    description: 'Короткий звонок, чтобы познакомиться',
+  })
   await page.goto('/book')
-  await page.getByRole('link', { name: /Знакомство/ }).click()
+  await page.getByRole('link', { name: new RegExp(meetingType.name) }).click()
 
-  await expect(page).toHaveURL('/book/intro')
-  await expect(page.getByRole('heading', { level: 1, name: 'Знакомство' })).toBeVisible()
+  await expect(page).toHaveURL(`/book/${meetingType.id}`)
+  await expect(page.getByRole('heading', { level: 1, name: meetingType.name })).toBeVisible()
   await expect(page.getByText('30 мин', { exact: true })).toBeVisible()
-  await expect(
-    page.getByText('Короткий звонок, чтобы познакомиться и обсудить задачу'),
-  ).toBeVisible()
+  await expect(page.getByText('Короткий звонок, чтобы познакомиться')).toBeVisible()
   await expect(page.getByText('Зачёркнуты дни без свободного времени.')).toBeVisible()
   await expect(freeTimes(page).first()).toBeVisible()
 
@@ -72,8 +77,10 @@ test('Гость из каталога переходит на страницу 
 
 test('по умолчанию выбран первый день со Свободными слотами, время — в поясе устройства', async ({
   page,
+  request,
 }) => {
-  const { slots, ownerTimeZone } = await openMeetingTypePage(page, 'consultation')
+  const meetingType = await createMeetingType(request, { durationMinutes: 60 })
+  const { slots, ownerTimeZone } = await openMeetingTypePage(page, meetingType.id)
   const first = slots[0]!
 
   expect(ownerTimeZone).toBe('Europe/Moscow')
@@ -88,8 +95,10 @@ test('по умолчанию выбран первый день со Свобо
 
 test('смена Часового пояса просмотра сдвигает время и переживает перезагрузку', async ({
   page,
+  request,
 }) => {
-  const { slots } = await openMeetingTypePage(page, 'intro')
+  const meetingType = await createMeetingType(request)
+  const { slots } = await openMeetingTypePage(page, meetingType.id)
   const first = slots[0]!
   await expect(freeTimes(page).first()).toHaveText(time(first, 'Europe/Moscow'))
 
@@ -113,8 +122,9 @@ test('смена Часового пояса просмотра сдвигает
 test.describe('Гость в Pacific/Auckland', () => {
   test.use({ timezoneId: 'Pacific/Auckland' })
 
-  test('слоты одного рабочего дня Владельца попадают на две даты', async ({ page }) => {
-    const { slots, ownerTimeZone } = await openMeetingTypePage(page, 'intro')
+  test('слоты одного рабочего дня Владельца попадают на две даты', async ({ page, request }) => {
+    const meetingType = await createMeetingType(request)
+    const { slots, ownerTimeZone } = await openMeetingTypePage(page, meetingType.id)
     // An owner workday whose first and last slots fall on different dates in Auckland.
     const ownerDay = dayKey(slots[0]!, ownerTimeZone)
     const daySlots = slots.filter((slot) => dayKey(slot, ownerTimeZone) === ownerDay)
@@ -148,10 +158,12 @@ test.describe('Гость в Pacific/Auckland', () => {
 
 test('страница Типа встречи открывается по прямой ссылке и переживает перезагрузку', async ({
   page,
+  request,
 }) => {
-  for (const load of [() => page.goto('/book/intro'), () => page.reload()]) {
+  const meetingType = await createMeetingType(request, { name: unique('Прямая ссылка') })
+  for (const load of [() => page.goto(`/book/${meetingType.id}`), () => page.reload()]) {
     await load()
-    await expect(page.getByRole('heading', { level: 1, name: 'Знакомство' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: meetingType.name })).toBeVisible()
     await expect(freeTimes(page).first()).toBeVisible()
   }
 })
@@ -169,8 +181,9 @@ test('для неизвестного Типа встречи Гость вид�
 test.describe('ширина телефона', () => {
   test.use({ viewport: { width: 360, height: 780 } })
 
-  test('страница Типа встречи не прокручивается по горизонтали', async ({ page }) => {
-    await openMeetingTypePage(page, 'consultation')
+  test('страница Типа встречи не прокручивается по горизонтали', async ({ page, request }) => {
+    const meetingType = await createMeetingType(request, { durationMinutes: 60 })
+    await openMeetingTypePage(page, meetingType.id)
     await expect(freeTimes(page).first()).toBeVisible()
 
     const overflow = await page.evaluate(

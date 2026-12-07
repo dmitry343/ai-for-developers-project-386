@@ -9,6 +9,7 @@ use App\Scheduling\BusyInterval;
 use Carbon\CarbonImmutable;
 use Database\Factories\MeetingFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -62,6 +63,19 @@ class Meeting extends Model
             ->get(['starts_at', 'ends_at'])
             ->map(static fn (Meeting $meeting): BusyInterval => new BusyInterval($meeting->starts_at, $meeting->ends_at))
             ->all());
+    }
+
+    /**
+     * Предстоящие встречи at a moment: every meeting whose end is later, of any type, earliest start first.
+     *
+     * @return Builder<static>
+     */
+    public static function upcomingAt(CarbonImmutable $now): Builder
+    {
+        return static::query()
+            ->with('meetingType')
+            ->where('ends_at', '>', UtcDateTime::format($now))
+            ->orderBy('starts_at');
     }
 
     /**

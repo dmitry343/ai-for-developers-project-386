@@ -12,7 +12,10 @@ use Illuminate\Support\Facades\Route;
 Route::get('/health', HealthController::class)->name('api.health');
 
 Route::get('/meeting-types', [MeetingTypeController::class, 'index'])->name('api.meeting-types.index');
+// The owner section is open without authorization: a known limitation, see README.
+Route::post('/meeting-types', [MeetingTypeController::class, 'store'])->name('api.meeting-types.store');
 // {meetingType} is the public string id; an unknown one is a 404 `not_found` (ModelNotFoundException).
 Route::get('/meeting-types/{meetingType}', [MeetingTypeController::class, 'show'])->name('api.meeting-types.show');
 Route::get('/meeting-types/{meetingType}/slots', FreeSlotsController::class)->name('api.meeting-types.slots');
 Route::post('/meeting-types/{meetingType}/meetings', [MeetingController::class, 'store'])->name('api.meetings.store');
+Route::get('/meetings', [MeetingController::class, 'index'])->name('api.meetings.index');

@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Smoke test of the Docker image (docs/adr/0004-spa-frontend-single-frankenphp-process.md): builds it and
 # starts it the way Hexlet does, with PORT only. Three starts:
-#   1. with a fresh volume on /data: routing of the SPA and the API, two demo meeting types;
-#   2. again with the same volume: still two demo meeting types, /data/app-key unchanged;
-#   3. without a volume: a clean database with two demo meeting types.
+#   1. with a fresh volume on /data: routing of the SPA and the API, two demo meeting types, then one more
+#      meeting type created through the API;
+#   2. again with the same volume: the demo meeting types and the created one, /data/app-key unchanged;
+#   3. without a volume: a clean database with two demo meeting types only.
 # Not part of `mise run check`: it needs Docker. Run by `mise run docker:smoke` and the CI job `docker`.
 #
 # Environment: IMAGE (default calendar-calls:smoke), SMOKE_PORT (host port, default 8180),
@@ -56,9 +57,14 @@ stop() {
 	container=""
 }
 
-# request <method> <path>: sets $status; the body is in $body, the headers in $headers.
+# request <method> <path> [json]: sets $status; the body is in $body, the headers in $headers.
 request() {
-	status="$(curl -sS -X "$1" -o "$body" -D "$headers" -w '%{http_code}' "$base$2")"
+	if [ $# -ge 3 ]; then
+		status="$(curl -sS -X "$1" -o "$body" -D "$headers" -w '%{http_code}' \
+			-H 'Content-Type: application/json' --data "$3" "$base$2")"
+	else
+		status="$(curl -sS -X "$1" -o "$body" -D "$headers" -w '%{http_code}' "$base$2")"
+	fi
 }
 
 header() {
@@ -81,14 +87,17 @@ json() {
 	node -e 'const j = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); console.log(eval(process.argv[2]))' "$body" "$1"
 }
 
-expect_demo_types() {
+# expect_meeting_types <ids>: the catalog lists exactly these ids, comma-separated, in this order.
+expect_meeting_types() {
 	request GET /api/meeting-types
 	[ "$status" = 200 ] || fail "GET /api/meeting-types: status $status"
 	local ids
 	ids="$(json 'j.items.map((t) => t.id).join(",")')"
-	[ "$ids" = "intro,consultation" ] || fail "GET /api/meeting-types: ids '$ids', expected exactly intro,consultation"
-	echo "ok   GET /api/meeting-types -> exactly the two demo meeting types"
+	[ "$ids" = "$1" ] || fail "GET /api/meeting-types: ids '$ids', expected exactly $1"
+	echo "ok   GET /api/meeting-types -> exactly $1"
 }
+
+created_type=smoke-persisted
 
 app_key() {
 	docker exec "$container" cat /data/app-key
@@ -105,6 +114,7 @@ start first -v "$volume:/data"
 expect_html /
 expect_html /book
 expect_html /book/intro
+expect_html /owner/meetings
 
 request GET /api/no-such-route
 [ "$status" = 404 ] || fail "GET /api/no-such-route: status $status, expected 404"
@@ -124,7 +134,15 @@ request GET /api/health
 [ "$status" = 200 ] || fail "GET /api/health: status $status, expected 200"
 echo "ok   GET /api/health -> 200"
 
-expect_demo_types
+request GET /api/meetings
+[ "$status" = 200 ] || fail "GET /api/meetings: status $status, expected 200"
+echo "ok   GET /api/meetings -> 200"
+
+expect_meeting_types intro,consultation
+request POST /api/meeting-types "{\"id\":\"$created_type\",\"name\":\"Проверка тома\",\"durationMinutes\":45}"
+[ "$status" = 201 ] || fail "POST /api/meeting-types: status $status, expected 201: $(cat "$body")"
+echo "ok   POST /api/meeting-types -> 201 $created_type"
+expect_meeting_types "intro,consultation,$created_type"
 key="$(app_key)"
 [ -n "$key" ] || fail "/data/app-key is empty"
 echo "ok   /data/app-key generated"
@@ -132,14 +150,17 @@ stop
 
 echo "== 2. Restart with the same volume"
 start second -v "$volume:/data"
-expect_demo_types
+expect_meeting_types "intro,consultation,$created_type"
+request GET "/api/meeting-types/$created_type"
+[ "$(json j.name)" = "Проверка тома" ] || fail "GET /api/meeting-types/$created_type: name '$(json j.name)'"
+echo "ok   the created meeting type survived the restart"
 [ "$(app_key)" = "$key" ] || fail "/data/app-key changed between starts"
 echo "ok   /data/app-key unchanged"
 stop
 
 echo "== 3. Start without a volume"
 start fresh
-expect_demo_types
+expect_meeting_types intro,consultation
 stop
 
 echo "Docker smoke test passed"

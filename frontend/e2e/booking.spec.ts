@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
+import { createMeetingType, unique } from './support/api'
 
-// Бронирование on the demo meeting types that `php artisan e2e:prepare` seeds (decision #24: creating
-// meeting types through the API comes with the owner section). The backend runs on real time and the
-// database lives for the whole run, so every test books a day of its own a few working days ahead, away
-// from the first days that the other specs read, and uses a unique guest name.
+// Бронирование on meeting types each test creates through the API. The backend runs on real time and the
+// database lives for the whole run; meetings take time from every type, so every test books a day of its
+// own a few working days ahead, away from the first days that the other specs read, and uses a unique guest
+// name.
 
 interface SlotsBody {
   slots: string[]
@@ -64,8 +65,15 @@ const selectDay = async (page: Page, key: string) => {
 
 const uniqueGuestName = (prefix: string) => `${prefix} ${Date.now()}`
 
-test('Гость выбирает время, заполняет форму и видит «Встреча забронирована»', async ({ page }) => {
-  const slots = await openMeetingTypePage(page, 'intro')
+test('Гость выбирает время, заполняет форму и видит «Встреча забронирована»', async ({
+  page,
+  request,
+}) => {
+  const meetingType = await createMeetingType(request, {
+    name: unique('Знакомство'),
+    durationMinutes: 30,
+  })
+  const slots = await openMeetingTypePage(page, meetingType.id)
   const daySlots = slotsOfDay(slots, 3)
   const start = daySlots[Math.min(4, daySlots.length - 1)]!
   const guestName = uniqueGuestName('Анна')
@@ -95,7 +103,7 @@ test('Гость выбирает время, заполняет форму и �
 
   await expect(page.getByRole('heading', { name: 'Встреча забронирована' })).toBeVisible()
   const details = page.locator('dl')
-  await expect(details).toContainText('Знакомство')
+  await expect(details).toContainText(meetingType.name)
   await expect(details).toContainText(`${time(start)}–${time(end)}`)
   await expect(details).toContainText('Europe/Moscow GMT+3')
   await expect(details).toContainText(guestName)
@@ -109,7 +117,7 @@ test('Гость выбирает время, заполняет форму и �
   // The booked time is gone for the next guest.
   await page.getByRole('link', { name: 'Забронировать другую встречу' }).click()
   await expect(page).toHaveURL('/book')
-  const slotsAfter = await openMeetingTypePage(page, 'intro')
+  const slotsAfter = await openMeetingTypePage(page, meetingType.id)
   expect(slotsAfter).not.toContain(start)
 })
 
@@ -117,7 +125,11 @@ test('если время успели занять, Гость возвраща
   page,
   request,
 }) => {
-  const slots = await openMeetingTypePage(page, 'consultation')
+  const meetingType = await createMeetingType(request, {
+    name: unique('Консультация'),
+    durationMinutes: 60,
+  })
+  const slots = await openMeetingTypePage(page, meetingType.id)
   const daySlots = slotsOfDay(slots, 4)
   const start = daySlots[Math.min(2, daySlots.length - 1)]!
   const guestName = uniqueGuestName('Пётр')
@@ -131,14 +143,14 @@ test('если время успели занять, Гость возвраща
   await page.getByRole('textbox', { name: 'Комментарий' }).fill('Про запуск')
 
   // Another guest books the same time first.
-  const rival = await request.post('/api/meeting-types/consultation/meetings', {
+  const rival = await request.post(`/api/meeting-types/${meetingType.id}/meetings`, {
     data: { start, guestName: uniqueGuestName('Соперник'), guestEmail: 'rival@example.com' },
   })
   expect(rival.status()).toBe(201)
 
   const slotsReloaded = page.waitForResponse(
     (response) =>
-      new URL(response.url()).pathname === '/api/meeting-types/consultation/slots' &&
+      new URL(response.url()).pathname === `/api/meeting-types/${meetingType.id}/slots` &&
       response.request().method() === 'GET',
   )
   await page.getByRole('button', { name: 'Забронировать' }).click()

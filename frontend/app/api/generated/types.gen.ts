@@ -41,6 +41,29 @@ export type CreateMeetingRequest = {
 };
 
 /**
+ * What the owner sends to create a meeting type.
+ */
+export type CreateMeetingTypeRequest = {
+    /**
+     * Unique identifier, part of the guest page address `/book/{id}`; cannot be changed later. Lower-case
+     * Latin letters, digits and single hyphens between them.
+     */
+    id: string;
+    /**
+     * Name shown to guests; trimmed.
+     */
+    name: string;
+    /**
+     * Optional plain text with line breaks; trimmed, empty after trimming means none.
+     */
+    description?: string;
+    /**
+     * Meeting length in minutes, any whole number in range.
+     */
+    durationMinutes: number;
+};
+
+/**
  * Body of every failed response under `/api`, whatever the `Accept` header.
  */
 export type Error = {
@@ -112,6 +135,20 @@ export type Meeting = {
      * Guest comment; `null` when there is none.
      */
     guestComment: string | null;
+};
+
+/**
+ * Предстоящие встречи: every meeting that has not ended yet, of any type, by start.
+ */
+export type MeetingList = {
+    /**
+     * Meetings whose end is later than the moment of the request, including one in progress, earliest start first.
+     */
+    items: Array<Meeting>;
+    /**
+     * IANA name of the owner time zone, the offset of every moment of the list.
+     */
+    ownerTimeZone: string;
 };
 
 /**
@@ -224,6 +261,42 @@ export type ListMeetingTypesResponses = {
 };
 
 export type ListMeetingTypesResponse = ListMeetingTypesResponses[keyof ListMeetingTypesResponses];
+
+export type CreateMeetingTypeData = {
+    /**
+     * The new meeting type.
+     */
+    body: CreateMeetingTypeRequest;
+    path?: never;
+    query?: never;
+    url: '/api/meeting-types';
+};
+
+export type CreateMeetingTypeErrors = {
+    /**
+     * Invalid request fields while creating a meeting type; `errors` lists the messages per field of the request.
+     */
+    422: Error;
+    /**
+     * Unexpected server failure while creating a meeting type; details are written to the server log only.
+     */
+    500: Error;
+    /**
+     * The database stayed busy while creating a meeting type; not a conflict, the same request may be retried after `Retry-After` seconds.
+     */
+    503: Error;
+};
+
+export type CreateMeetingTypeError = CreateMeetingTypeErrors[keyof CreateMeetingTypeErrors];
+
+export type CreateMeetingTypeResponses = {
+    /**
+     * The created meeting type.
+     */
+    201: MeetingType;
+};
+
+export type CreateMeetingTypeResponse = CreateMeetingTypeResponses[keyof CreateMeetingTypeResponses];
 
 export type GetMeetingTypeData = {
     body?: never;
@@ -341,3 +414,28 @@ export type ListSlotsResponses = {
 };
 
 export type ListSlotsResponse = ListSlotsResponses[keyof ListSlotsResponses];
+
+export type ListMeetingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/meetings';
+};
+
+export type ListMeetingsErrors = {
+    /**
+     * Unexpected server failure while listing upcoming meetings; details are written to the server log only.
+     */
+    500: Error;
+};
+
+export type ListMeetingsError = ListMeetingsErrors[keyof ListMeetingsErrors];
+
+export type ListMeetingsResponses = {
+    /**
+     * The upcoming meetings.
+     */
+    200: MeetingList;
+};
+
+export type ListMeetingsResponse = ListMeetingsResponses[keyof ListMeetingsResponses];
