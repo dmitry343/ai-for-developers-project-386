@@ -4,61 +4,23 @@ useHead({ title: 'Бронирование' })
 </script>
 
 <template>
-  <section class="stub">
-    <span class="stub-icon" aria-hidden="true">
-      <CalendarIcon :size="28" :stroke-width="1.75">
-        <path d="M12 12.5v3l2 1.5" />
-      </CalendarIcon>
+  <UCard
+    as="section"
+    class="mx-auto mt-6 max-w-xl text-center md:mt-12"
+    :ui="{ body: 'flex flex-col items-center px-6 py-10 sm:px-12 sm:py-14' }"
+  >
+    <span
+      class="mb-6 inline-flex size-14 items-center justify-center rounded-lg border border-default bg-muted text-highlighted"
+      aria-hidden="true"
+    >
+      <UIcon name="i-lucide-calendar-clock" class="size-7" />
     </span>
-    <h1 class="stub-title">Бронирование</h1>
-    <p class="stub-text">Скоро здесь можно будет выбрать тип встречи и время.</p>
-    <NuxtLink to="/" class="button button-secondary">На главную</NuxtLink>
-  </section>
+    <h1 class="mb-4 text-3xl font-bold tracking-tight text-highlighted md:text-4xl">
+      Бронирование
+    </h1>
+    <p class="mb-7 max-w-[28em] text-lg text-muted">
+      Скоро здесь можно будет выбрать тип встречи и время.
+    </p>
+    <UButton to="/" variant="outline" color="neutral" size="lg">На главную</UButton>
+  </UCard>
 </template>
-
-<style scoped>
-.stub {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  max-width: 560px;
-  margin: 24px auto 0;
-  padding: 40px 24px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-card);
-  text-align: center;
-}
-
-@media (min-width: 768px) {
-  .stub {
-    margin-top: 48px;
-    padding: 56px 48px;
-  }
-}
-
-.stub-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 56px;
-  height: 56px;
-  margin-bottom: 24px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-bg-subtle);
-  color: var(--color-text);
-}
-
-.stub-title {
-  font-size: clamp(1.75rem, 2vw + 1rem, 2.25rem);
-}
-
-.stub-text {
-  max-width: 28em;
-  margin-bottom: 28px;
-  font-size: var(--text-lg);
-  color: var(--color-text-muted);
-}
-</style>

@@ -44,7 +44,7 @@
 ## Стек
 
 - Backend: Laravel 13.17
-- Frontend: Nuxt 4.7.1
+- Frontend: Nuxt 4.7.1, Nuxt UI 4.13.1 (см. [ADR-0003](docs/adr/0003-nuxt-ui-for-frontend.md))
 - Database: SQLite (см. [ADR-0002](docs/adr/0002-sqlite-everywhere-db-enforced-no-overlap.md))
 
 ## Установка
