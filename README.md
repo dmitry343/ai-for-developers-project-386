@@ -286,6 +286,50 @@ cd backend && APP_ENV=e2e DB_DATABASE="$PWD/database/e2e.sqlite" \
 cd frontend && npm run build && node scripts/e2e-server.mjs   # http://localhost:3100
 ```
 
+## Запуск в Docker
+
+Корневой [`Dockerfile`](Dockerfile) собирает один образ: SPA и Laravel API отдаёт один процесс
+[FrankenPHP](https://frankenphp.dev) (классический режим, не worker mode) на `0.0.0.0:$PORT`, по умолчанию 8080
+([ADR-0004](docs/adr/0004-spa-frontend-single-frankenphp-process.md)). Внешняя БД не нужна: SQLite лежит в `/data`.
+
+```bash
+docker build -t calendar-calls .
+docker run --rm -e PORT=8080 -p 8080:8080 -v calendar-data:/data calendar-calls   # http://localhost:8080
+```
+
+- Без `-v calendar-data:/data` данные живут, пока жив контейнер: следующий запуск начнёт с чистой БД.
+- При каждом старте entrypoint ([`docker/entrypoint.sh`](docker/entrypoint.sh)) выполняет `migrate --force`,
+  добавляет недостающие демо-Типы встреч и `optimize`, затем запускает FrankenPHP.
+- `APP_KEY` берётся из окружения; если его нет, он один раз генерируется в `/data/app-key` и переиспользуется
+  при следующих запусках с тем же томом.
+- В образе `APP_ENV=production`, `APP_DEBUG=false`, логи в stderr (`docker logs`), `DB_DATABASE=/data/database.sqlite`.
+  Процесс работает от непривилегированного пользователя `app`; `HEALTHCHECK` и `VOLUME` в образе нет.
+- Маршрутизация — [`docker/Caddyfile`](docker/Caddyfile): `/api/*` и `/up` идут в Laravel, существующий файл
+  сборки SPA (`/srv/spa`) отдаётся как есть, любой другой путь получает `index.html`. `/_nuxt/*` кешируются
+  навсегда (`immutable`), остальное — `no-cache`. Те же правила повторяет `frontend/scripts/e2e-server.mjs` (см. «e2e-стек»).
+
+Многоэтапная сборка: SPA на `node:24.14.0-trixie-slim`, зависимости PHP (`composer install --no-dev`) на образе
+FrankenPHP с Composer из `composer:2.11.3`, финальный образ `dunglas/frankenphp:1.13.5-php8.5.12-trixie`.
+Версии заданы через `ARG` и совпадают с `mise.toml` (Node.js — `[tools]`, PHP и Composer — `[vars]`):
+**Dockerfile обновляется в том же коммите, что и `mise.toml`**. Расхождение ловит `mise run check:docker`
+(входит в `mise run check`, Docker не нужен).
+
+Проверки образа требуют запущенного Docker и в `mise run check` не входят; в CI их выполняет задача `docker`
+workflow [`ci.yml`](.github/workflows/ci.yml):
+
+```bash
+mise run docker:smoke      # сборка и три запуска: с новым томом, повторно с тем же томом, без тома
+mise run test:e2e:docker   # сборка и набор Playwright против свежего контейнера без тома (порт 3200)
+```
+
+- `docker:smoke` ([`scripts/docker-smoke.sh`](scripts/docker-smoke.sh), порт 8180): `GET /`, `/book`, `/book/intro` —
+  200 HTML; `GET /api/no-such-route` — 404 `not_found`; `DELETE /api/meeting-types` — 405 с `Allow`, где есть `GET`;
+  `GET /api/health` — 200; ровно два демо-Типа встреч. Повторный запуск с тем же томом — снова два,
+  `/data/app-key` не изменился; запуск без тома — чистая БД и два демо-Типа встреч.
+- `test:e2e:docker` ([`scripts/docker-e2e.sh`](scripts/docker-e2e.sh)) запускает Playwright с `E2E_BASE_URL`:
+  в этом режиме `playwright.config.ts` не поднимает локальный стек, а ходит в заданный адрес.
+- `SKIP_BUILD=1` проверяет уже собранный образ (`IMAGE`, по умолчанию `calendar-calls:smoke` и `calendar-calls:e2e`).
+
 ## Проверки качества backend
 
 PHP-инструменты ставятся через Composer, версии зафиксированы в `backend/composer.lock`:
