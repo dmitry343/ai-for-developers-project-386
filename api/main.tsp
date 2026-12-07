@@ -74,15 +74,35 @@ model Error {
   errors?: Record<string[]>;
 }
 
+/*
+ * Error responses take the action of their operation as a template argument: each response of the
+ * OpenAPI document then gets its own description (vacuum `description-duplication`).
+ */
+
 /** Unexpected server failure; details are written to the server log only. */
 @error
-model InternalServerErrorResponse {
+@doc("Unexpected server failure while ${Action}; details are written to the server log only.")
+model InternalServerErrorResponse<Action extends valueof string> {
   @statusCode statusCode: 500;
   @body body: Error;
 }
 
-/** Error responses every operation except the health check may return. */
-alias CommonErrors = InternalServerErrorResponse;
+/** Unknown meeting type: no meeting type has the id of the path, whatever its format. */
+@error
+@doc("Unknown meeting type while ${Action}: no meeting type has this id, whatever its format.")
+model MeetingTypeNotFoundResponse<Action extends valueof string> {
+  @statusCode statusCode: 404;
+  @body body: Error;
+}
+
+/** Error responses every operation except the health check may return; `Action` names the operation. */
+alias CommonErrors<Action extends valueof string> = InternalServerErrorResponse<Action>;
+
+/** Path parameter of the operations of one meeting type. */
+model MeetingTypeIdParameter {
+  /** Id of the meeting type; any unknown or malformed value answers 404. */
+  @path meetingTypeId: string;
+}
 
 /** Template of a meeting that guests book; never changes after creation. */
 @example(#{
@@ -137,6 +157,50 @@ model MeetingTypeListResponse {
   @body body: MeetingTypeList;
 }
 
+/** The meeting type. */
+model MeetingTypeResponse {
+  @statusCode statusCode: 200;
+  @body body: MeetingType;
+}
+
+/** Окно бронирования: today and the next 13 days in the owner time zone. */
+model BookingWindow {
+  /** Midnight of today in the owner time zone, with its offset. */
+  @example(offsetDateTime.fromISO("2026-12-08T00:00:00+03:00"))
+  start: offsetDateTime;
+
+  /** Midnight after the 14th day in the owner time zone, with its offset; not part of the window. */
+  @example(offsetDateTime.fromISO("2026-12-22T00:00:00+03:00"))
+  end: offsetDateTime;
+}
+
+/** Free slots of a meeting type at the moment of the request. */
+model Slots {
+  /**
+   * Moments at which a meeting of this type can start, ascending, without duplicates, with the offset
+   * of the owner time zone. A slot ends `durationMinutes` after its start. Empty when nothing is free.
+   */
+  @example(#[offsetDateTime.fromISO("2026-12-08T10:00:00+03:00")])
+  slots: offsetDateTime[];
+
+  /** The booking window the slots belong to. */
+  @example(#{
+    start: offsetDateTime.fromISO("2026-12-08T00:00:00+03:00"),
+    end: offsetDateTime.fromISO("2026-12-22T00:00:00+03:00"),
+  })
+  bookingWindow: BookingWindow;
+
+  /** IANA name of the owner time zone. */
+  @example("Europe/Moscow")
+  ownerTimeZone: string;
+}
+
+/** Free slots of the meeting type. */
+model SlotsResponse {
+  @statusCode statusCode: 200;
+  @body body: Slots;
+}
+
 @route("/api/meeting-types")
 interface MeetingTypes {
   /** Lists every meeting type in creation order, oldest first. */
@@ -179,5 +243,110 @@ interface MeetingTypes {
     },
     #{ title: "Internal error" }
   )
-  list(): MeetingTypeListResponse | CommonErrors;
+  list(): MeetingTypeListResponse | CommonErrors<"listing meeting types">;
+
+  /** Returns one meeting type by its id. */
+  @get
+  @route("{meetingTypeId}")
+  @tag("Guest")
+  @operationId("getMeetingType")
+  @opExample(
+    #{
+      parameters: #{ meetingTypeId: "intro" },
+      returnType: #{
+        statusCode: 200,
+        body: #{
+          id: "intro",
+          name: "Знакомство",
+          description: "Короткий звонок, чтобы познакомиться и обсудить задачу",
+          durationMinutes: 30,
+        },
+      },
+    },
+    #{ title: "Demo meeting type" }
+  )
+  @opExample(
+    #{
+      parameters: #{ meetingTypeId: "no-such-type" },
+      returnType: #{
+        statusCode: 404,
+        body: #{ code: ErrorCode.not_found, message: "Ресурс не найден." },
+      },
+    },
+    #{ title: "Unknown meeting type" }
+  )
+  @opExample(
+    #{
+      parameters: #{ meetingTypeId: "intro" },
+      returnType: #{
+        statusCode: 500,
+        body: #{
+          code: ErrorCode.internal_error,
+          message: "Внутренняя ошибка сервера.",
+        },
+      },
+    },
+    #{ title: "Internal error" }
+  )
+  get(...MeetingTypeIdParameter):
+    | MeetingTypeResponse
+    | MeetingTypeNotFoundResponse<"getting the meeting type">
+    | CommonErrors<"getting the meeting type">;
+
+  /**
+   * Lists the free slots of a meeting type in the booking window at the moment of the request, computed
+   * from the schedule rules of the server configuration. Busy time of other meetings is never disclosed.
+   */
+  @get
+  @route("{meetingTypeId}/slots")
+  @tag("Guest")
+  @operationId("listSlots")
+  @opExample(
+    #{
+      parameters: #{ meetingTypeId: "consultation" },
+      returnType: #{
+        statusCode: 200,
+        body: #{
+          slots: #[
+            offsetDateTime.fromISO("2026-12-08T10:00:00+03:00"),
+            offsetDateTime.fromISO("2026-12-08T10:30:00+03:00"),
+            offsetDateTime.fromISO("2026-12-09T09:00:00+03:00")
+          ],
+          bookingWindow: #{
+            start: offsetDateTime.fromISO("2026-12-08T00:00:00+03:00"),
+            end: offsetDateTime.fromISO("2026-12-22T00:00:00+03:00"),
+          },
+          ownerTimeZone: "Europe/Moscow",
+        },
+      },
+    },
+    #{ title: "Free slots of a demo meeting type" }
+  )
+  @opExample(
+    #{
+      parameters: #{ meetingTypeId: "no-such-type" },
+      returnType: #{
+        statusCode: 404,
+        body: #{ code: ErrorCode.not_found, message: "Ресурс не найден." },
+      },
+    },
+    #{ title: "Unknown meeting type" }
+  )
+  @opExample(
+    #{
+      parameters: #{ meetingTypeId: "consultation" },
+      returnType: #{
+        statusCode: 500,
+        body: #{
+          code: ErrorCode.internal_error,
+          message: "Внутренняя ошибка сервера.",
+        },
+      },
+    },
+    #{ title: "Internal error" }
+  )
+  listSlots(...MeetingTypeIdParameter):
+    | SlotsResponse
+    | MeetingTypeNotFoundResponse<"listing free slots">
+    | CommonErrors<"listing free slots">;
 }

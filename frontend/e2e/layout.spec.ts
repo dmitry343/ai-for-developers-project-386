@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-const pages = ['/', '/book']
+const pages = ['/', '/book', '/book/intro']
 
 for (const path of pages) {
   test(`в шапке ${path} справа ссылка «Для владельца» в раздел Владельца`, async ({ page }) => {

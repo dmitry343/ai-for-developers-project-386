@@ -60,18 +60,26 @@ const {
     </UCard>
 
     <ul v-else role="list" class="grid gap-4 sm:grid-cols-2">
-      <UCard v-for="meetingType in meetingTypes" :key="meetingType.id" as="li" class="h-full">
-        <div class="flex items-start justify-between gap-3">
-          <h2 class="text-lg font-semibold text-highlighted">{{ meetingType.name }}</h2>
-          <UBadge variant="subtle" color="neutral" icon="i-lucide-clock" class="shrink-0">
-            {{ formatDuration(meetingType.durationMinutes) }}
-          </UBadge>
-        </div>
-        <!-- Line breaks of the description are kept; no empty line when there is none. -->
-        <p v-if="meetingType.description" class="mt-2 whitespace-pre-line text-muted">
-          {{ meetingType.description }}
-        </p>
-      </UCard>
+      <li v-for="meetingType in meetingTypes" :key="meetingType.id">
+        <!-- The whole card leads to the meeting type page. -->
+        <NuxtLink
+          :to="`/book/${meetingType.id}`"
+          class="block h-full rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
+          <UCard class="h-full transition hover:ring-2 hover:ring-inverted">
+            <div class="flex items-start justify-between gap-3">
+              <h2 class="text-lg font-semibold text-highlighted">{{ meetingType.name }}</h2>
+              <UBadge variant="subtle" color="neutral" icon="i-lucide-clock" class="shrink-0">
+                {{ formatDuration(meetingType.durationMinutes) }}
+              </UBadge>
+            </div>
+            <!-- Line breaks of the description are kept; no empty line when there is none. -->
+            <p v-if="meetingType.description" class="mt-2 whitespace-pre-line text-muted">
+              {{ meetingType.description }}
+            </p>
+          </UCard>
+        </NuxtLink>
+      </li>
     </ul>
   </section>
 </template>

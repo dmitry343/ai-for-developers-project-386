@@ -5,6 +5,20 @@ export type ClientOptions = {
 };
 
 /**
+ * Окно бронирования: today and the next 13 days in the owner time zone.
+ */
+export type BookingWindow = {
+    /**
+     * Midnight of today in the owner time zone, with its offset.
+     */
+    start: string;
+    /**
+     * Midnight after the 14th day in the owner time zone, with its offset; not part of the window.
+     */
+    end: string;
+};
+
+/**
  * Body of every failed response under `/api`, whatever the `Accept` header.
  */
 export type Error = {
@@ -76,6 +90,30 @@ export type MeetingTypeList = {
     items: Array<MeetingType>;
 };
 
+/**
+ * Free slots of a meeting type at the moment of the request.
+ */
+export type Slots = {
+    /**
+     * Moments at which a meeting of this type can start, ascending, without duplicates, with the offset
+     * of the owner time zone. A slot ends `durationMinutes` after its start. Empty when nothing is free.
+     */
+    slots: Array<string>;
+    /**
+     * The booking window the slots belong to.
+     */
+    bookingWindow: BookingWindow;
+    /**
+     * IANA name of the owner time zone.
+     */
+    ownerTimeZone: string;
+};
+
+/**
+ * Id of the meeting type; any unknown or malformed value answers 404.
+ */
+export type MeetingTypeIdParameter = string;
+
 export type GetHealthData = {
     body?: never;
     path?: never;
@@ -101,7 +139,7 @@ export type ListMeetingTypesData = {
 
 export type ListMeetingTypesErrors = {
     /**
-     * Unexpected server failure; details are written to the server log only.
+     * Unexpected server failure while listing meeting types; details are written to the server log only.
      */
     500: Error;
 };
@@ -116,3 +154,71 @@ export type ListMeetingTypesResponses = {
 };
 
 export type ListMeetingTypesResponse = ListMeetingTypesResponses[keyof ListMeetingTypesResponses];
+
+export type GetMeetingTypeData = {
+    body?: never;
+    path: {
+        /**
+         * Id of the meeting type; any unknown or malformed value answers 404.
+         */
+        meetingTypeId: string;
+    };
+    query?: never;
+    url: '/api/meeting-types/{meetingTypeId}';
+};
+
+export type GetMeetingTypeErrors = {
+    /**
+     * Unknown meeting type while getting the meeting type: no meeting type has this id, whatever its format.
+     */
+    404: Error;
+    /**
+     * Unexpected server failure while getting the meeting type; details are written to the server log only.
+     */
+    500: Error;
+};
+
+export type GetMeetingTypeError = GetMeetingTypeErrors[keyof GetMeetingTypeErrors];
+
+export type GetMeetingTypeResponses = {
+    /**
+     * The meeting type.
+     */
+    200: MeetingType;
+};
+
+export type GetMeetingTypeResponse = GetMeetingTypeResponses[keyof GetMeetingTypeResponses];
+
+export type ListSlotsData = {
+    body?: never;
+    path: {
+        /**
+         * Id of the meeting type; any unknown or malformed value answers 404.
+         */
+        meetingTypeId: string;
+    };
+    query?: never;
+    url: '/api/meeting-types/{meetingTypeId}/slots';
+};
+
+export type ListSlotsErrors = {
+    /**
+     * Unknown meeting type while listing free slots: no meeting type has this id, whatever its format.
+     */
+    404: Error;
+    /**
+     * Unexpected server failure while listing free slots; details are written to the server log only.
+     */
+    500: Error;
+};
+
+export type ListSlotsError = ListSlotsErrors[keyof ListSlotsErrors];
+
+export type ListSlotsResponses = {
+    /**
+     * Free slots of the meeting type.
+     */
+    200: Slots;
+};
+
+export type ListSlotsResponse = ListSlotsResponses[keyof ListSlotsResponses];

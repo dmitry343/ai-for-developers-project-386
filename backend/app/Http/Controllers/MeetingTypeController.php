@@ -22,4 +22,13 @@ final class MeetingTypeController extends Controller
             'items' => MeetingTypeResource::collection(MeetingType::inCatalogOrder()->get()),
         ], options: JSON_UNESCAPED_UNICODE);
     }
+
+    /**
+     * GET /api/meeting-types/{meetingTypeId}: operation `getMeetingType`. An unknown id of any format is 404.
+     */
+    public function show(MeetingType $meetingType): JsonResponse
+    {
+        // resolve(): the contract's MeetingType is the body itself, without the resource's `data` wrapper.
+        return response()->json((new MeetingTypeResource($meetingType))->resolve(), options: JSON_UNESCAPED_UNICODE);
+    }
 }
