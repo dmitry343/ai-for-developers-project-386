@@ -160,6 +160,29 @@ mise run hooks:install   # hk install --mise: хук запускает hk че�
 Сторонние actions закреплены по полному SHA коммита с версией в комментарии, токен workflow
 только на чтение (`contents: read`). Файл `hexlet-check.yml` — отдельная проверка Хекслета, его не изменяем.
 
+### Релизы (release-please)
+
+У приложения одна версия ([ADR-0007](docs/adr/0007-single-app-version-release-please-squash.md)).
+[`.github/workflows/release-please.yml`](.github/workflows/release-please.yml) на каждый push в `main` запускает
+[release-please](https://github.com/googleapis/release-please-action) и держит открытым Release PR
+со следующей версией и корневым `CHANGELOG.md`. После слияния Release PR появляются тег `v<версия>` и GitHub Release.
+Docker-образ не публикуется, версия в приложении не показывается.
+
+- Конфигурация: [`release-please-config.json`](release-please-config.json) — один пакет `.` типа `simple`,
+  теги `v*`, первый релиз `0.1.0` (`initial-version`), до `1.0.0` `feat` поднимает minor (`bump-minor-pre-major`).
+  [`.release-please-manifest.json`](.release-please-manifest.json) начинается с `{}`, дальше его ведёт release-please.
+  `CHANGELOG.md` release-please создаёт сам в первом Release PR.
+- В CHANGELOG попадают `feat`, `fix`, `perf`, `revert`; остальные типы скрыты. Источник записей — squash-коммиты,
+  то есть заголовки PR, поэтому PR сливаются только squash-ом с заголовком в Conventional Commits.
+- `1.0.0` выпускается строкой `Release-As: 1.0.0` в описании PR, когда выполнены все исходные требования.
+- Release PR сливает только пользователь.
+- Токен — `GITHUB_TOKEN` с правами `contents: write`, `pull-requests: write`, `issues: write` (метки `autorelease: *`).
+  CI на Release PR сам не запускается: нажмите «Approve workflows to run» в PR, если проверка нужна.
+
+Однократная ручная настройка репозитория (без неё workflow падает при создании Release PR):
+Settings → Actions → General → Workflow permissions → включить
+«Allow GitHub Actions to create and approve pull requests».
+
 ### Разработка: SPA и прокси `/api`
 
 Фронтенд — SPA (`ssr: false`, [ADR-0004](docs/adr/0004-spa-frontend-single-frankenphp-process.md)):
