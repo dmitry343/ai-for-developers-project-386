@@ -45,7 +45,7 @@
 
 - Backend: Laravel 13.17
 - Frontend: Nuxt 4.7.1
-- Database: PostgreSQL
+- Database: SQLite (см. [ADR-0002](docs/adr/0002-sqlite-everywhere-db-enforced-no-overlap.md))
 
 ## Установка
 
