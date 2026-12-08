@@ -50,7 +50,7 @@
 
 ## Стек
 
-- Backend: Laravel 13.17
+- Backend: Laravel 13.45 (`backend/composer.lock`; в `composer.json` ограничение `^13.17`)
 - Frontend: Nuxt 4.7.1, Nuxt UI 4.13.1 (см. [ADR-0003](docs/adr/0003-nuxt-ui-for-frontend.md))
 - Database: SQLite (см. [ADR-0002](docs/adr/0002-sqlite-everywhere-db-enforced-no-overlap.md))
 
@@ -125,8 +125,11 @@ mise run lint           # composer lint и npm run lint
 mise run test           # composer test
 mise run test:e2e       # e2e-тесты (Playwright, Chromium) против настоящего backend, см. «e2e-стек»
 mise run build          # npm run build: статическая сборка SPA (nuxt generate) в frontend/.output/public
-mise run check          # check:env, затем check:api, composer check, npm run check и test:e2e
+mise run check          # check:env, затем параллельно check:api, check:backend, check:frontend, check:docker; после них test:e2e
 mise run check:api      # только контракт API
+mise run check:backend  # только composer check: Pint, Mago lint, Mago analyze, Pest
+mise run check:frontend # только npm run check: Oxlint, oxfmt, nuxt typecheck
+mise run check:docker   # только сверка версий в Dockerfile с mise.toml (Docker не нужен)
 mise run hooks:install  # установить Git-хуки из hk.pkl
 ```
 
@@ -423,9 +426,12 @@ mise run test:e2e:docker   # сборка и набор Playwright против 
 
 ### Деплой на Render
 
-Web service `calendar-calls` на тарифе Free (регион Frankfurt) собирается из корневого `Dockerfile` ветки `main`
-и пересобирается после каждого слияния в `main` (auto-deploy). Render передаёт свой `PORT`, переменные окружения
-не нужны. Публичный адрес: <https://calendar-calls-p7xv.onrender.com>.
+Web service `calendar-calls` на тарифе Free (регион Frankfurt) собирается из корневого `Dockerfile` ветки `main`.
+Render передаёт свой `PORT`, переменные окружения не нужны. Публичный адрес: <https://calendar-calls-p7xv.onrender.com>.
+
+- В настройках сервиса включён auto-deploy по коммитам в `main`, но срабатывание пока не подтверждено: оба деплоя
+  запускались вручную. Если после слияния новый деплой не появился, запустите его в Dashboard
+  (Manual Deploy → Deploy latest commit) или через Render MCP (`trigger_deploy`).
 
 - На Free нет диска: `/data` живёт, пока жив инстанс, поэтому после деплоя, перезапуска или засыпания
   БД начинается заново с демо-Типами встреч, а `APP_KEY` генерируется заново.
@@ -476,6 +482,17 @@ composer test           # Pest
 ## Использование
 
 <!-- Добавьте примеры запуска и запись asciinema — именно это смотрит работодатель -->
+
+Работающий сервис: <https://calendar-calls-p7xv.onrender.com> (Render Free, демо-данные; см. «Деплой на Render»).
+Локально его так же запускает Docker (см. «Запуск в Docker»), для разработки — `mise run dev:backend` и `mise run dev:frontend`.
+
+- Гость: на `/book` выбрать Тип встречи, затем свободный слот на его странице (`/book/<id>`, например `/book/intro`)
+  и забронировать Встречу.
+- Владелец: `/owner/meetings` — Предстоящие встречи, `/owner/meeting-types` — список и создание Типов встреч
+  (см. «Раздел Владельца»).
+- API: `GET /api/meeting-types`, `GET /api/health`; полный контракт — [`api/openapi.yaml`](api/openapi.yaml).
+
+Раздел Владельца не защищён (см. «Ограничения»): в публичном сервисе только демо-данные, не вводите реальные данные Гостей.
 
 ---
 
