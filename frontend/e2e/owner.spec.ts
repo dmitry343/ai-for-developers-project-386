@@ -18,6 +18,12 @@ const dayKey = (moment: string, timeZone: string) =>
     day: '2-digit',
   }).format(Date.parse(moment))
 
+/** `GMT+13` of a time zone now: Pacific/Auckland is GMT+13 in its summer and GMT+12 in its winter. */
+const offsetNow = (timeZone: string) =>
+  new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'shortOffset' })
+    .formatToParts(Date.now())
+    .find((part) => part.type === 'timeZoneName')!.value
+
 /** `9 декабря`: the part of a day heading that does not depend on today. */
 const dayAndMonth = (key: string) =>
   new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(
@@ -210,7 +216,8 @@ test.describe('Владелец в Pacific/Auckland', () => {
   }) => {
     const meetingType = await createMeetingType(request)
     const daySlots = slotsOfDay(await freeSlotsOf(request, meetingType.id), 7)
-    // Moscow morning is the Auckland evening; from 14:00 in Moscow it is the next day in Auckland.
+    // A day after today, so a whole workday. Moscow morning is the Auckland evening; from 14:00 in Moscow
+    // (15:00 in the Auckland winter) it is the next day in Auckland.
     const evening = daySlots[0]!
     const afterMidnight = daySlots.find(
       (slot) => dayKey(slot, 'Pacific/Auckland') !== dayKey(evening, 'Pacific/Auckland'),
@@ -226,7 +233,7 @@ test.describe('Владелец в Pacific/Auckland', () => {
 
     await page.goto('/owner/meetings')
     await expect(page.getByRole('button', { name: 'Часовой пояс просмотра' })).toContainText(
-      'Pacific/Auckland GMT+13',
+      `Pacific/Auckland ${offsetNow('Pacific/Auckland')}`,
     )
 
     const eveningDay = meetingDay(page, dayKey(evening, 'Pacific/Auckland'))
