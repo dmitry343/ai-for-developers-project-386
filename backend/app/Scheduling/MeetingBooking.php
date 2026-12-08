@@ -65,21 +65,8 @@ final readonly class MeetingBooking
      */
     private function ensureFreeSlot(MeetingType $meetingType, CarbonImmutable $start): void
     {
-        $now = CarbonImmutable::now();
-        $window = $this->rules->bookingWindowAt($now);
-        $freeSlots = FreeSlots::compute(
-            $this->rules,
-            $meetingType->duration_minutes,
-            $now,
-            Meeting::busyIntervalsBetween($window->start, $window->end),
-        );
-
-        foreach ($freeSlots as $slot) {
-            if ($slot->getTimestamp() === $start->getTimestamp()) {
-                return;
-            }
+        if (! CurrentFreeSlots::of($meetingType, $this->rules)->contains($start)) {
+            throw new SlotUnavailable;
         }
-
-        throw new SlotUnavailable;
     }
 }

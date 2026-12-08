@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Http\Resources;
 
 use App\Models\Meeting;
-use App\Scheduling\ScheduleRules;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -17,20 +16,26 @@ use Illuminate\Http\Resources\Json\JsonResource;
 final class MeetingResource extends JsonResource
 {
     /**
+     * @param  string  $ownerTimeZone  IANA name of the owner time zone (App\Scheduling\ScheduleRules::$timeZone)
+     */
+    public function __construct(Meeting $meeting, private readonly string $ownerTimeZone)
+    {
+        parent::__construct($meeting);
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function toArray(Request $request): array
     {
-        $timeZone = app(ScheduleRules::class)->timeZone;
-
         return [
             'id' => $this->id,
             'meetingType' => [
                 'id' => $this->meetingType->id,
                 'name' => $this->meetingType->name,
             ],
-            'start' => $this->starts_at->setTimezone($timeZone)->toIso8601String(),
-            'end' => $this->ends_at->setTimezone($timeZone)->toIso8601String(),
+            'start' => $this->starts_at->setTimezone($this->ownerTimeZone)->toIso8601String(),
+            'end' => $this->ends_at->setTimezone($this->ownerTimeZone)->toIso8601String(),
             'guestName' => $this->guest_name,
             'guestEmail' => $this->guest_email,
             'guestComment' => $this->guest_comment,

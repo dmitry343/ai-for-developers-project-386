@@ -13,7 +13,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
  *
  * @mixin MeetingType
  */
-class MeetingTypeResource extends JsonResource
+final class MeetingTypeResource extends JsonResource
 {
     /**
      * Transform the resource into an array.
