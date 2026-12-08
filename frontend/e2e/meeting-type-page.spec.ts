@@ -37,8 +37,34 @@ const calendarDayName = (key: string) =>
     timeZone: 'UTC',
   }).format(new Date(`${key}T12:00:00Z`))
 
+/** `GMT+13` of a time zone now: Pacific/Auckland is GMT+13 in its summer and GMT+12 in its winter. */
+const offsetNow = (timeZone: string) =>
+  new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'shortOffset' })
+    .formatToParts(Date.now())
+    .find((part) => part.type === 'timeZoneName')!.value
+
+/**
+ * The slots of the next whole owner working day: the first day with free slots after today in the owner
+ * time zone. Today has only the slots that have not passed yet, so what is left of it depends on the time of
+ * the run.
+ */
+const nextWorkdaySlots = (slots: string[], ownerTimeZone: string): string[] => {
+  const today = dayKey(new Date().toISOString(), ownerTimeZone)
+  const day = slots.map((slot) => dayKey(slot, ownerTimeZone)).find((key) => key > today)
+  if (!day) throw new Error(`No day with free slots after ${today}`)
+  return slots.filter((slot) => dayKey(slot, ownerTimeZone) === day)
+}
+
 const freeTimes = (page: Page) =>
   page.getByRole('list', { name: 'Свободное время' }).getByRole('button')
+
+/** Selects a day in the calendar, turning to the next month when the day is there. */
+const selectDay = async (page: Page, key: string) => {
+  const day = page.getByRole('button', { name: calendarDayName(key) })
+  if (!(await day.isVisible())) await page.getByRole('button', { name: 'Следующий месяц' }).click()
+  await day.click()
+  await expect(day).toHaveAttribute('data-selected', 'true')
+}
 
 const chooseTimeZone = async (page: Page, search: string, label: string) => {
   await page.getByRole('button', { name: 'Часовой пояс просмотра' }).click()
@@ -119,9 +145,8 @@ test.describe('Гость в Pacific/Auckland', () => {
   test('слоты одного рабочего дня Владельца попадают на две даты', async ({ page, request }) => {
     const meetingType = await createMeetingType(request)
     const { slots, ownerTimeZone } = await openMeetingTypePage(page, meetingType.id)
-    // An owner workday whose first and last slots fall on different dates in Auckland.
-    const ownerDay = dayKey(slots[0]!, ownerTimeZone)
-    const daySlots = slots.filter((slot) => dayKey(slot, ownerTimeZone) === ownerDay)
+    // A whole owner workday: its first slots are the Auckland evening, its last ones fall after midnight.
+    const daySlots = nextWorkdaySlots(slots, ownerTimeZone)
     const evening = daySlots.find(
       (slot) => dayKey(slot, 'Pacific/Auckland') === dayKey(daySlots[0]!, 'Pacific/Auckland'),
     )!
@@ -131,19 +156,15 @@ test.describe('Гость в Pacific/Auckland', () => {
     expect(afterMidnight).toBeDefined()
 
     await expect(page.getByRole('button', { name: 'Часовой пояс просмотра' })).toContainText(
-      'Pacific/Auckland GMT+13',
+      `Pacific/Auckland ${offsetNow('Pacific/Auckland')}`,
     )
 
-    await page
-      .getByRole('button', { name: calendarDayName(dayKey(evening, 'Pacific/Auckland')) })
-      .click()
+    await selectDay(page, dayKey(evening, 'Pacific/Auckland'))
     await expect(
       freeTimes(page).filter({ hasText: time(evening, 'Pacific/Auckland') }),
     ).toHaveCount(1)
 
-    await page
-      .getByRole('button', { name: calendarDayName(dayKey(afterMidnight, 'Pacific/Auckland')) })
-      .click()
+    await selectDay(page, dayKey(afterMidnight, 'Pacific/Auckland'))
     await expect(
       freeTimes(page).filter({ hasText: time(afterMidnight, 'Pacific/Auckland') }),
     ).toHaveCount(1)
