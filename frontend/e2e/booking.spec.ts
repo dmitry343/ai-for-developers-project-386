@@ -1,14 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
-import { createMeetingType, unique } from './support/api'
+import { createMeetingType, unique, type Slots } from './support/api'
 
 // Бронирование on meeting types each test creates through the API. The backend runs on real time and the
 // database lives for the whole run; meetings take time from every type, so every test books a day of its
 // own a few working days ahead, away from the first days that the other specs read, and uses a unique guest
 // name.
-
-interface SlotsBody {
-  slots: string[]
-}
 
 const OWNER_TIME_ZONE = 'Europe/Moscow'
 
@@ -17,7 +13,7 @@ const openMeetingTypePage = async (page: Page, id: string): Promise<string[]> =>
     (response) => new URL(response.url()).pathname === `/api/meeting-types/${id}/slots`,
   )
   await page.goto(`/book/${id}`)
-  return ((await (await slotsResponse).json()) as SlotsBody).slots
+  return ((await (await slotsResponse).json()) as Slots).slots
 }
 
 const time = (moment: string) =>
