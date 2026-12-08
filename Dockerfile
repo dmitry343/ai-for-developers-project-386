@@ -50,7 +50,11 @@ ENV PORT=8080 \
 	XDG_CONFIG_HOME=/tmp/caddy/config \
 	XDG_DATA_HOME=/tmp/caddy/data
 
-RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
+# setcap -r: the base image gives frankenphp the file capability cap_net_bind_service (ports 80/443 without root).
+# $PORT is never below 1024 here, and a sandbox without that capability (Render, no-new-privileges) refuses
+# to exec such a binary: "exec: frankenphp: Operation not permitted".
+RUN setcap -r /usr/local/bin/frankenphp \
+	&& cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
 	&& groupadd --system --gid 10001 app \
 	&& useradd --system --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app \
 	&& rm -rf /data/caddy /config/caddy \
