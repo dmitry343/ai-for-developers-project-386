@@ -418,6 +418,27 @@ mise run test:e2e:docker   # сборка и набор Playwright против 
   в этом режиме `playwright.config.ts` не поднимает локальный стек, а ходит в заданный адрес.
 - `SKIP_BUILD=1` проверяет уже собранный образ (`IMAGE`, по умолчанию `calendar-calls:smoke` и `calendar-calls:e2e`).
 
+## Render MCP для Claude Code
+
+Официальный [Render MCP](https://render.com/docs/mcp-server) подключён на уровне проекта в [`.mcp.json`](.mcp.json):
+удалённый сервер `https://mcp.render.com/mcp` по HTTP с авторизацией через OAuth. Секретов в репозитории нет:
+`clientId: "claude"` — публичный идентификатор OAuth-клиента, тот же, что в официальном плагине
+[render-oss/render-plugin-claude-code](https://github.com/render-oss/render-plugin-claude-code). Токен после входа
+Claude Code хранит у себя (на macOS — в Keychain), не в репозитории.
+
+Первое подключение:
+
+1. Запустить `claude` в корне репозитория и одобрить проектный сервер `render` из `.mcp.json`.
+2. Выполнить `/mcp`, выбрать `render` → Authenticate и войти в Render в открывшемся браузере.
+3. Выбрать рабочее пространство: «Set my Render workspace to <имя>». Все действия MCP идут в выбранном пространстве.
+
+Сервер умеет не только читать (сервисы, деплои, логи, метрики), но и создавать сервисы, запускать деплои
+и менять переменные окружения сервиса. Такие вызовы подтверждайте вручную. Секреты (строки подключения,
+`APP_KEY`) Render старается не отдавать в контекст модели, но не гарантирует этого.
+
+Для неинтерактивных окружений (CI) вместо OAuth используется API-ключ, и он добавляется только локально,
+не в `.mcp.json`: `claude mcp add --scope local --transport http render https://mcp.render.com/mcp --header "Authorization: Bearer $RENDER_API_KEY"`.
+
 ## Проверки качества backend
 
 PHP-инструменты ставятся через Composer, версии зафиксированы в `backend/composer.lock`:
