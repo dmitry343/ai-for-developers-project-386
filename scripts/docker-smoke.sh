@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Smoke test of the Docker image (docs/adr/0004-spa-frontend-single-frankenphp-process.md): builds it and
-# starts it the way Hexlet does, with PORT only. Three starts:
+# starts it the way Hexlet does, with PORT only, and in a sandbox like Render's: no-new-privileges and
+# without NET_BIND_SERVICE, so a file capability left on frankenphp fails the start. Three starts:
 #   1. with a fresh volume on /data: routing of the SPA and the API, two demo meeting types, then one more
 #      meeting type created through the API;
 #   2. again with the same volume: the demo meeting types and the created one, /data/app-key unchanged;
@@ -36,12 +37,14 @@ fail() {
 	exit 1
 }
 
-# start <name> [docker run options...]: runs the image with PORT only and waits until GET / answers.
+# start <name> [docker run options...]: runs the image with PORT only, in the restricted sandbox,
+# and waits until GET / answers.
 start() {
 	local name="$1"
 	shift
 	container="$run_id-$name"
-	docker run -d --name "$container" -e PORT=8080 -p "127.0.0.1:$port:8080" "$@" "$image" >/dev/null
+	docker run -d --name "$container" -e PORT=8080 -p "127.0.0.1:$port:8080" \
+		--security-opt no-new-privileges --cap-drop NET_BIND_SERVICE "$@" "$image" >/dev/null
 	for _ in $(seq 1 60); do
 		if curl -fsS -o /dev/null "$base/" 2>/dev/null; then return 0; fi
 		if [ "$(docker inspect -f '{{.State.Running}}' "$container")" != "true" ]; then

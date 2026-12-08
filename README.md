@@ -417,6 +417,19 @@ mise run test:e2e:docker   # сборка и набор Playwright против 
 - `test:e2e:docker` ([`scripts/docker-e2e.sh`](scripts/docker-e2e.sh)) запускает Playwright с `E2E_BASE_URL`:
   в этом режиме `playwright.config.ts` не поднимает локальный стек, а ходит в заданный адрес.
 - `SKIP_BUILD=1` проверяет уже собранный образ (`IMAGE`, по умолчанию `calendar-calls:smoke` и `calendar-calls:e2e`).
+- `docker:smoke` запускает контейнер с `--security-opt no-new-privileges --cap-drop NET_BIND_SERVICE`, как песочница
+  Render. Поэтому в образе с `frankenphp` снята file capability `cap_net_bind_service` (`setcap -r` в `Dockerfile`):
+  с ней такая песочница не запускает бинарник (`exec: frankenphp: Operation not permitted`, код 126).
+
+### Деплой на Render
+
+Web service `calendar-calls` на тарифе Free (регион Frankfurt) собирается из корневого `Dockerfile` ветки `main`
+и пересобирается после каждого слияния в `main` (auto-deploy). Render передаёт свой `PORT`, переменные окружения
+не нужны. Публичный адрес: <https://calendar-calls-p7xv.onrender.com>.
+
+- На Free нет диска: `/data` живёт, пока жив инстанс, поэтому после деплоя, перезапуска или засыпания
+  БД начинается заново с демо-Типами встреч, а `APP_KEY` генерируется заново.
+- Бесплатный инстанс засыпает без трафика, первый запрос после этого ждёт холодного старта.
 
 ## Render MCP для Claude Code
 
