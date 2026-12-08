@@ -21,11 +21,15 @@
 	}
 
 	# 2. An existing file of the SPA build is served as is; 3. any other path gets index.html.
-	# `route` keeps the written order: the headers see the path after try_files, so the index.html
+	# A directory is not a file: a path ending in "/" (e.g. /_nuxt/, /owner/) gets index.html too, never a
+	# directory's own index.html or listing; try_files would match a directory for such a path.
+	# `route` keeps the written order: the headers see the path after the rewrites, so the index.html
 	# fallback for a missing /_nuxt/* file is no-cache, as in e2e-server.mjs.
 	handle {
 		root * /srv/spa
 		route {
+			@directory path */
+			rewrite @directory /index.html
 			try_files {path} /index.html
 			header Cache-Control "no-cache"
 			header /_nuxt/* Cache-Control "public, max-age=31536000, immutable"

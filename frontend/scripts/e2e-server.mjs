@@ -2,7 +2,8 @@
 // Repeats the routing rules of the Docker image's docker/Caddyfile (docs/adr/0004-spa-frontend-single-frankenphp-process.md):
 //   1. /api/* and /up are proxied to Laravel (`php artisan serve`);
 //   2. an existing file of the SPA build is served as is; /_nuxt/* is immutable;
-//   3. any other path gets index.html (no-cache), so nested routes open and reload directly.
+//   3. any other path gets index.html (no-cache), so nested routes open and reload directly; a directory
+//      (/_nuxt/, /owner/) is not a file and gets the root index.html too.
 // Keep it in step with the Caddyfile: the CI run of the same tests against the image catches drift.
 // No dependencies: plain Node.js.
 //

@@ -82,6 +82,18 @@ expect_html() {
 	echo "ok   GET $1 -> 200 HTML"
 }
 
+# expect_spa_index <path>: the path gets the SPA's root index.html (the same body as GET /), no-cache.
+expect_spa_index() {
+	request GET /
+	local index
+	index="$(cat "$body")"
+	request GET "$1"
+	[ "$status" = 200 ] || fail "GET $1: status $status, expected 200"
+	[ "$(cat "$body")" = "$index" ] || fail "GET $1: the body is not the root index.html"
+	[ "$(header cache-control)" = no-cache ] || fail "GET $1: Cache-Control '$(header cache-control)', expected no-cache"
+	echo "ok   GET $1 -> 200 root index.html, no-cache"
+}
+
 # JSON field by a JavaScript expression over `j`, e.g. `j.code`.
 json() {
 	node -e 'const j = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); console.log(eval(process.argv[2]))' "$body" "$1"
@@ -115,6 +127,11 @@ expect_html /
 expect_html /book
 expect_html /book/intro
 expect_html /owner/meetings
+# A directory of the build is not a file: it gets the root index.html, as in frontend/scripts/e2e-server.mjs,
+# also /owner/, which has an index.html of its own in the build.
+expect_spa_index /_nuxt/
+expect_spa_index /owner/
+expect_spa_index /_nuxt/no-such-file.js
 
 request GET /api/no-such-route
 [ "$status" = 404 ] || fail "GET /api/no-such-route: status $status, expected 404"
