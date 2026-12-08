@@ -296,6 +296,16 @@ const { data, status, refresh } = useLazyAsyncData(
 )
 ```
 
+Правило проверяет Oxlint ([`frontend/.oxlintrc.json`](frontend/.oxlintrc.json), секция `overrides`):
+
+- **`app/`**: запрещены `fetch`, `$fetch`, `useFetch`, `useLazyFetch`, `useRequestFetch`, `XMLHttpRequest`,
+  `EventSource`, `window.fetch`, `globalThis.fetch`, `navigator.sendBeacon`, импорт `ofetch`, те же функции из
+  `#imports` или `#app` и импорт внутренностей SDK (`client`, `client.gen`, `core`).
+  Нарушение роняет `npm run lint`, а значит и `mise run check`.
+- **`e2e/`**: из `app/api/generated/` разрешено импортировать только типы из `types.gen`.
+  E2E-тесты отправляют запросы через Playwright `request`, поэтому API проверяется независимо от SDK, а тела
+  запросов и ответов описаны сгенерированными типами контракта.
+
 Сервер в контракте — `/` (тот же origin), поэтому SDK запрашивает относительные пути вида `/api/meeting-types`.
 
 Контракт растёт по вертикалям: в TypeSpec есть только реализованные операции. Ошибки под `/api` всегда JSON
@@ -329,7 +339,8 @@ const { data, status, refresh } = useLazyAsyncData(
 Версии инструментов зафиксированы в `frontend/package.json` и `frontend/package-lock.json`:
 
 - [Oxlint](https://oxc.rs/docs/guide/usage/linter.html): линтер TypeScript и `<script>`-блоков Vue
-  ([`frontend/.oxlintrc.json`](frontend/.oxlintrc.json)); шаблоны `<template>` Oxlint не проверяет;
+  ([`frontend/.oxlintrc.json`](frontend/.oxlintrc.json)), включая запрет запросов к API в обход SDK
+  (см. «API-контракт»); шаблоны `<template>` Oxlint не проверяет;
 - [oxfmt](https://oxc.rs/docs/guide/usage/formatter.html): форматтер TS, Vue, JSON и Markdown
   ([`frontend/.oxfmtrc.json`](frontend/.oxfmtrc.json));
 - `nuxt typecheck` (vue-tsc): проверка типов TS и Vue, включая сгенерированный SDK;

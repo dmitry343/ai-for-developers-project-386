@@ -1,23 +1,17 @@
 import { expect, test, type Page } from '@playwright/test'
-import { createMeetingType, unique } from './support/api'
+import { createMeetingType, unique, type Slots } from './support/api'
 
 // The meeting type page /book/{id} on meeting types each test creates through the API. The backend runs on
 // real time, so the tests take the free slots from the page's own API response and only state what follows
 // from them in the viewing time zone.
 
-interface SlotsBody {
-  slots: string[]
-  bookingWindow: { start: string; end: string }
-  ownerTimeZone: string
-}
-
 /** Opens a meeting type page and returns the free slots the page itself received. */
-const openMeetingTypePage = async (page: Page, id: string): Promise<SlotsBody> => {
+const openMeetingTypePage = async (page: Page, id: string): Promise<Slots> => {
   const slotsResponse = page.waitForResponse(
     (response) => new URL(response.url()).pathname === `/api/meeting-types/${id}/slots`,
   )
   await page.goto(`/book/${id}`)
-  return (await (await slotsResponse).json()) as SlotsBody
+  return (await (await slotsResponse).json()) as Slots
 }
 
 const time = (moment: string, timeZone: string) =>
