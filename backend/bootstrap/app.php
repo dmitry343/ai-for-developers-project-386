@@ -7,6 +7,7 @@ use App\Scheduling\SlotUnavailable;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Middleware\HandleCors;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -15,7 +16,11 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
-    ->withMiddleware(function (Middleware $middleware): void {})
+    ->withMiddleware(function (Middleware $middleware): void {
+        // The frontend and the API share one origin (docs/adr/0004-spa-frontend-single-frankenphp-process.md):
+        // no CORS headers, so a page of another origin cannot read the API's answers.
+        $middleware->remove(HandleCors::class);
+    })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Under /api every error is the contract's Error JSON, whatever the Accept header.
         $exceptions->render(new ApiErrorRenderer);
