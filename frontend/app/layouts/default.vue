@@ -1,5 +1,14 @@
 <script setup lang="ts">
 const { serviceName } = useAppConfig()
+const route = useRoute()
+
+// The header link leads to the other part of the service: from the guest pages to the owner section and back.
+// Icon names stay literal so the icon scan bundles both.
+const sectionLink = computed(() =>
+  route.path === '/owner' || route.path.startsWith('/owner/')
+    ? { to: '/book', icon: 'i-lucide-user-round', label: 'Для гостя' }
+    : { to: '/owner', icon: 'i-lucide-user-round-cog', label: 'Для владельца' },
+)
 </script>
 
 <template>
@@ -21,9 +30,9 @@ const { serviceName } = useAppConfig()
           </span>
           {{ serviceName }}
         </NuxtLink>
-        <UButton to="/owner" variant="ghost" color="neutral" icon="i-lucide-user-round-cog">
+        <UButton :to="sectionLink.to" variant="ghost" color="neutral" :icon="sectionLink.icon">
           <!-- Narrow phones get the icon only; the label stays the link's accessible name. -->
-          <span class="max-[399px]:sr-only">Для владельца</span>
+          <span class="max-[399px]:sr-only">{{ sectionLink.label }}</span>
         </UButton>
       </UContainer>
     </header>

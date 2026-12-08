@@ -1,20 +1,50 @@
 import { expect, test } from '@playwright/test'
 
-const pages = ['/', '/book', '/book/intro', '/owner/meetings', '/owner/meeting-types']
+const guestPages = ['/', '/book', '/book/intro']
+const ownerPages = ['/owner/meetings', '/owner/meeting-types']
+const pages = [...guestPages, ...ownerPages]
 
-for (const path of pages) {
-  test(`в шапке ${path} справа ссылка «Для владельца» в раздел Владельца`, async ({ page }) => {
+const sectionLinks = [
+  ...guestPages.map((path) => ({
+    path,
+    name: 'Для владельца',
+    href: '/owner',
+    other: 'Для гостя',
+  })),
+  ...ownerPages.map((path) => ({ path, name: 'Для гостя', href: '/book', other: 'Для владельца' })),
+]
+
+for (const { path, name, href, other } of sectionLinks) {
+  test(`в шапке ${path} справа ссылка «${name}» на ${href}`, async ({ page }) => {
     await page.goto(path)
     const banner = page.getByRole('banner')
-    const ownerLink = banner.getByRole('link', { name: 'Для владельца' })
-    await expect(ownerLink).toHaveAttribute('href', '/owner')
+    const sectionLink = banner.getByRole('link', { name })
+    await expect(sectionLink).toHaveAttribute('href', href)
+    await expect(banner.getByRole('link', { name: other })).toHaveCount(0)
 
     const logo = banner.getByRole('link', { name: 'Календарь звонков' })
-    const ownerBox = await ownerLink.boundingBox()
+    const linkBox = await sectionLink.boundingBox()
     const logoBox = await logo.boundingBox()
-    expect(ownerBox!.x).toBeGreaterThan(logoBox!.x + logoBox!.width)
+    expect(linkBox!.x).toBeGreaterThan(logoBox!.x + logoBox!.width)
   })
 }
+
+test('ссылка в шапке ведёт из раздела Гостя к Владельцу и обратно', async ({ page }) => {
+  await page.goto('/book')
+  const banner = page.getByRole('banner')
+
+  await banner.getByRole('link', { name: 'Для владельца' }).click()
+  await expect(page).toHaveURL('/owner/meetings')
+  await expect(page.getByRole('heading', { level: 1, name: 'Предстоящие встречи' })).toBeVisible()
+
+  await banner.getByRole('link', { name: 'Для гостя' }).click()
+  await expect(page).toHaveURL('/book')
+  await expect(page.getByRole('heading', { level: 1, name: 'Выберите тип встречи' })).toBeVisible()
+  await expect(banner.getByRole('link', { name: 'Для владельца' })).toHaveAttribute(
+    'href',
+    '/owner',
+  )
+})
 
 test.describe('тёмная тема по системной настройке', () => {
   test.use({ colorScheme: 'dark' })
