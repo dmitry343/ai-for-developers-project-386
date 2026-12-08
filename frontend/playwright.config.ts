@@ -39,6 +39,8 @@ export default defineConfig({
           url: `${backendURL}/up`,
           env: {
             APP_ENV: 'e2e',
+            // Validation messages are Russian (locale ru); a developer's older backend/.env may still say en.
+            APP_LOCALE: 'ru',
             DB_CONNECTION: 'sqlite',
             DB_DATABASE: resolve(backendDir, 'database/e2e.sqlite'),
           },
