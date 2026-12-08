@@ -154,7 +154,10 @@ test('форма Типа встречи проверяет поля при ух
   await dialog.getByRole('textbox', { name: 'Идентификатор' }).focus()
   await expect(dialog.getByText('Поле «название» обязательно.')).toBeVisible()
 
+  // Typing does not check the field; leaving it does.
   await dialog.getByRole('textbox', { name: 'Название' }).fill('Ещё одно знакомство')
+  await expect(dialog.getByText('Поле «название» обязательно.')).toBeVisible()
+  await dialog.getByRole('textbox', { name: 'Название' }).blur()
   await expect(dialog.getByText('Поле «название» обязательно.')).toHaveCount(0)
   // A manual edit stops the identifier from following the name.
   await dialog.getByRole('textbox', { name: 'Идентификатор' }).fill('intro')

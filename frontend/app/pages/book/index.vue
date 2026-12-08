@@ -37,22 +37,10 @@ const {
       </UCard>
     </div>
 
-    <UAlert
+    <LoadErrorAlert
       v-else-if="status === 'error'"
-      color="error"
-      variant="subtle"
-      icon="i-lucide-circle-alert"
       title="Не удалось загрузить типы встреч"
-      description="Проверьте подключение и попробуйте ещё раз."
-      :actions="[
-        {
-          label: 'Повторить',
-          color: 'neutral',
-          variant: 'outline',
-          icon: 'i-lucide-rotate-cw',
-          onClick: () => refresh(),
-        },
-      ]"
+      @retry="refresh()"
     />
 
     <UCard v-else-if="!meetingTypes?.length" :ui="{ body: 'py-10 text-center' }">

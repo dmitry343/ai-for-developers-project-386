@@ -56,22 +56,10 @@ const onCreated = (meetingType: MeetingType) => {
       <USkeleton v-for="placeholder in 2" :key="placeholder" class="h-20 w-full" />
     </div>
 
-    <UAlert
+    <LoadErrorAlert
       v-else-if="status === 'error'"
-      color="error"
-      variant="subtle"
-      icon="i-lucide-circle-alert"
       title="Не удалось загрузить типы встреч"
-      description="Проверьте подключение и попробуйте ещё раз."
-      :actions="[
-        {
-          label: 'Повторить',
-          color: 'neutral',
-          variant: 'outline',
-          icon: 'i-lucide-rotate-cw',
-          onClick: () => refresh(),
-        },
-      ]"
+      @retry="refresh()"
     />
 
     <p v-else-if="!meetingTypes?.length" class="py-10 text-center text-lg text-muted">

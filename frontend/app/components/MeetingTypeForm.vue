@@ -2,12 +2,11 @@
 import type { FormError } from '@nuxt/ui'
 import { createMeetingType, type MeetingType } from '~/api/generated'
 
-// Creation of a Тип встречи. The browser checks the fields by the server's rules when a field loses focus
-// and on submit (once a field has lost focus, also while it is edited, so a fixed error goes away); the server's 422 errors land on their fields, any other failure above the buttons with the
-// input kept. The identifier follows the name until the owner edits it.
+// Creation of a Тип встречи. The browser checks the fields by the server's rules only when a field loses
+// focus and on submit, not while it is edited; the server's 422 errors land on their fields, any other
+// failure above the buttons with the input kept. The identifier follows the name until the owner edits it.
 const emit = defineEmits<{ created: [meetingType: MeetingType]; cancel: [] }>()
 
-const REQUEST_FAILED = 'Не удалось выполнить запрос. Попробуйте ещё раз.'
 const DURATION_PRESETS = [15, 30, 45, 60, 90]
 
 const fields = reactive<MeetingTypeFields>({
@@ -62,7 +61,7 @@ const submit = async () => {
       .filter(([name]) => isField(name))
       .map(([name, messages]) => ({ name, message: messages[0] ?? '' }))
     if (fieldErrors.length > 0) form.value?.setErrors(fieldErrors)
-    else submitError.value = REQUEST_FAILED
+    else submitError.value = requestErrorMessage(error)
   } catch {
     submitError.value = REQUEST_FAILED
   } finally {
@@ -76,7 +75,7 @@ const submit = async () => {
     ref="form"
     :state="fields"
     :validate="validate"
-    :validate-on="['blur', 'input']"
+    :validate-on="['blur']"
     class="grid gap-4"
     aria-label="Новый тип встречи"
     @submit="submit"

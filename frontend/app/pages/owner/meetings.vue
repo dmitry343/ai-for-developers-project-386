@@ -39,22 +39,10 @@ const now = computed(() => data.value?.receivedAt ?? Date.now())
       <USkeleton v-for="placeholder in 3" :key="placeholder" class="h-16 w-full" />
     </div>
 
-    <UAlert
+    <LoadErrorAlert
       v-else-if="status === 'error'"
-      color="error"
-      variant="subtle"
-      icon="i-lucide-circle-alert"
       title="Не удалось загрузить встречи"
-      description="Проверьте подключение и попробуйте ещё раз."
-      :actions="[
-        {
-          label: 'Повторить',
-          color: 'neutral',
-          variant: 'outline',
-          icon: 'i-lucide-rotate-cw',
-          onClick: () => refresh(),
-        },
-      ]"
+      @retry="refresh()"
     />
 
     <div v-else-if="!data?.items.length" class="mx-auto max-w-md py-16 text-center">

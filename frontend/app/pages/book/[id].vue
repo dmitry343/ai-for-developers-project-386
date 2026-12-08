@@ -76,9 +76,6 @@ const submitError = ref<string | null>(null)
 const submitting = ref(false)
 const booked = ref<Meeting | null>(null)
 
-const SLOT_UNAVAILABLE = 'Это время уже недоступно. Выберите другое время.'
-const REQUEST_FAILED = 'Не удалось выполнить запрос. Попробуйте ещё раз.'
-
 const chooseTime = (slot: number) => {
   selectedStart.value = slot
   conflict.value = null
@@ -108,11 +105,11 @@ const book = async () => {
       window.scrollTo({ top: 0 })
       return
     }
-    // The client's own texts by `code`; the server's message is only the fallback.
+    // The client's own texts by `code` (utils/request-errors.ts); a field error lands on its field.
     if (error?.code === 'slot_unavailable') {
       // Back to the calendar on the same day, with fresh slots; no time is chosen for the guest.
       selectedStart.value = null
-      conflict.value = SLOT_UNAVAILABLE
+      conflict.value = requestErrorMessage(error)
       phase.value = 'pick'
       await refresh()
     } else if (error?.code === 'validation_failed' && error.errors) {
@@ -122,14 +119,8 @@ const book = async () => {
         ),
       )
       if (Object.keys(fieldErrors.value).length === 0) submitError.value = error.message
-    } else if (
-      error?.code === 'service_unavailable' ||
-      error?.code === 'internal_error' ||
-      !error
-    ) {
-      submitError.value = REQUEST_FAILED
     } else {
-      submitError.value = error.message || REQUEST_FAILED
+      submitError.value = requestErrorMessage(error)
     }
   } catch {
     submitError.value = REQUEST_FAILED
@@ -181,22 +172,10 @@ const isDayWithoutSlots = (date: DateValue) =>
       <UButton to="/book" size="lg">Все типы встреч</UButton>
     </UCard>
 
-    <UAlert
+    <LoadErrorAlert
       v-else-if="status === 'error'"
-      color="error"
-      variant="subtle"
-      icon="i-lucide-circle-alert"
       title="Не удалось загрузить тип встречи"
-      description="Проверьте подключение и попробуйте ещё раз."
-      :actions="[
-        {
-          label: 'Повторить',
-          color: 'neutral',
-          variant: 'outline',
-          icon: 'i-lucide-rotate-cw',
-          onClick: () => refresh(),
-        },
-      ]"
+      @retry="refresh()"
     />
 
     <div
