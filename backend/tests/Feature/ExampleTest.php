@@ -2,8 +2,7 @@
 
 declare(strict_types=1);
 
-use function Pest\Laravel\get;
-
 test('the application returns a successful response', function () {
-    get('/')->assertOk();
+    // Laravel's own web page is outside the API contract, so Gesso does not check it.
+    current_test()->withoutValidation()->get('/')->assertOk();
 });

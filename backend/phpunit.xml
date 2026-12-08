@@ -12,6 +12,10 @@
             <directory>tests/Feature</directory>
         </testsuite>
     </testsuites>
+    <extensions>
+        <!-- Loads api/openapi.yaml for Gesso; settings in gesso.php. -->
+        <bootstrap class="Studio\Gesso\PHPUnit\OpenApiCoverageExtension"/>
+    </extensions>
     <source>
         <include>
             <directory>app</directory>
@@ -19,6 +23,7 @@
     </source>
     <php>
         <env name="APP_ENV" value="testing"/>
+        <env name="APP_LOCALE" value="ru"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>

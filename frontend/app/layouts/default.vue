@@ -1,100 +1,43 @@
 <script setup lang="ts">
 const { serviceName } = useAppConfig()
+const route = useRoute()
+
+// The header link leads to the other part of the service: from the guest pages to the owner section and back.
+// Icon names stay literal so the icon scan bundles both.
+const sectionLink = computed(() =>
+  route.path === '/owner' || route.path.startsWith('/owner/')
+    ? { to: '/book', icon: 'i-lucide-user-round', label: 'Для гостя' }
+    : { to: '/owner', icon: 'i-lucide-user-round-cog', label: 'Для владельца' },
+)
 </script>
 
 <template>
-  <div class="page">
-    <header class="header">
-      <div class="container header-inner">
-        <NuxtLink to="/" class="logo">
-          <span class="logo-mark" aria-hidden="true">
-            <CalendarIcon>
-              <path d="M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01" />
-            </CalendarIcon>
+  <div class="flex min-h-screen flex-col">
+    <header
+      class="sticky top-0 z-10 border-b border-default bg-default/85 backdrop-blur supports-backdrop-filter:bg-default/75"
+    >
+      <UContainer class="flex min-h-16 max-w-5xl items-center justify-between gap-2">
+        <!-- The logo always leads to the guest part of the service. -->
+        <NuxtLink
+          to="/"
+          class="group inline-flex items-center gap-2.5 rounded-md font-bold tracking-tight whitespace-nowrap text-highlighted focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
+          <span
+            class="inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-inverted text-inverted transition-colors group-hover:bg-inverted/85"
+            aria-hidden="true"
+          >
+            <UIcon name="i-lucide-calendar-days" class="size-4" />
           </span>
           {{ serviceName }}
         </NuxtLink>
-      </div>
+        <UButton :to="sectionLink.to" variant="ghost" color="neutral" :icon="sectionLink.icon">
+          <!-- Narrow phones get the icon only; the label stays the link's accessible name. -->
+          <span class="max-[399px]:sr-only">{{ sectionLink.label }}</span>
+        </UButton>
+      </UContainer>
     </header>
-    <main class="container content">
+    <UContainer as="main" class="max-w-5xl flex-1 pt-8 pb-16 md:pt-12 md:pb-20">
       <slot />
-    </main>
+    </UContainer>
   </div>
 </template>
-
-<style scoped>
-.page {
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-}
-
-.container {
-  width: 100%;
-  max-width: var(--container);
-  margin: 0 auto;
-  padding: 0 16px;
-}
-
-@media (min-width: 640px) {
-  .container {
-    padding: 0 24px;
-  }
-}
-
-.header {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  border-bottom: 1px solid var(--color-border);
-  background: color-mix(in srgb, var(--color-bg) 85%, transparent);
-  backdrop-filter: saturate(180%) blur(8px);
-}
-
-.header-inner {
-  display: flex;
-  align-items: center;
-  min-height: 64px;
-}
-
-.logo {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 1rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  text-decoration: none;
-  /* Rounds the keyboard focus ring around the logo. */
-  border-radius: var(--radius-sm);
-}
-
-.logo-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius-sm);
-  background: var(--color-brand);
-  color: var(--color-brand-text);
-  transition: background-color var(--transition-fast);
-}
-
-.logo:hover .logo-mark {
-  background: var(--color-brand-hover);
-}
-
-.content {
-  flex: 1;
-  padding-top: 32px;
-  padding-bottom: 64px;
-}
-
-@media (min-width: 768px) {
-  .content {
-    padding-top: 48px;
-    padding-bottom: 80px;
-  }
-}
-</style>
